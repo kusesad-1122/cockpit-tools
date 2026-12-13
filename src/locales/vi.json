@@ -124,7 +124,8 @@
     "benchmarks": {
       "animation": "Hoạt ảnh bồ nông",
       "candy": "Suy luận kẹo",
-      "custom": "Tùy chỉnh"
+      "custom": "Tùy chỉnh",
+      "degradedProbe": "Kiểm tra giảm trí tuệ (6.3 Astra · Persistent)"
     },
     "benchmark": "Đề kiểm tra",
     "results": "Kết quả kiểm thử",
@@ -224,7 +225,16 @@
     "providerModelMismatch": "Mô hình khác: yêu cầu {{requested}}, nhận {{responded}}.",
     "providerSearch": "Tìm nhà cung cấp hoặc tên khóa",
     "providerEmpty": "Không có nhà cung cấp phù hợp",
-    "providerClear": "Bỏ chọn"
+    "providerClear": "Bỏ chọn",
+    "degradedProbeReference": "Gửi yêu cầu tới gpt-6.3-astra với mức suy luận persistent (truyền ở tầng giao thức là reasoning.effort = \"disabled\"). Tài khoản bình thường vào đúng 6.3 Astra thật và phản hồi bình thường; tài khoản bị kiểm soát rủi ro sẽ bị chuyển sang cụm gpt-5.6-luna không hỗ trợ \"disabled\" và báo lỗi tham số. Lỗi gói cước, hạn mức, xác thực hoặc mạng không tính là giảm trí tuệ.",
+    "degradedProbe": {
+      "normal": "Không bị giảm · Đã chấp nhận disabled",
+      "degraded": "Nghi bị giảm trí tuệ · Vào cụm suy giảm",
+      "inconclusive": "Chưa thể kết luận · Lỗi ngoài tham số disabled",
+      "normalNote": "Máy chủ chấp nhận reasoning.effort = \"disabled\" và phản hồi bình thường, không bị chuyển sang cụm 5.6 Luna.",
+      "degradedNote": "Máy chủ từ chối mức suy luận \"disabled\", khớp dấu hiệu bị định tuyến sang cụm suy giảm gpt-5.6-luna.",
+      "inconclusiveNote": "Yêu cầu thất bại do quyền gói, hạn mức, xác thực hoặc mạng. Hãy bấm Xem lỗi để kiểm tra thông báo gốc."
+    }
   },
   "proxyManagement": {
     "subtitle": "Quản lý proxy dùng chung, tuyến mặc định và liên kết tài khoản.",
@@ -4353,7 +4363,8 @@
         "high": "Cao",
         "xhigh": "Rất cao",
         "max": "Tối đa",
-        "ultra": "Cực cao"
+        "ultra": "Cực cao",
+        "persistent": "Bền bỉ"
       },
       "scheduleQuotaResetHint": "Tác vụ chạy theo thời điểm đặt lại hạn mức gần nhất đã ghi nhận của tài khoản. Chu kỳ làm mới tự động của Codex giữ nguyên theo cài đặt.",
       "scheduleQuotaResetSummary": "Chạy sau khi đặt lại hạn mức",

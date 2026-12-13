@@ -1140,6 +1140,8 @@ fn normalize_recorded_reasoning_effort(value: &str) -> Option<&'static str> {
         "max" => Some("max"),
         "auto" => Some("auto"),
         "ultra" => Some("ultra"),
+        "persistent" => Some("persistent"),
+        "disabled" => Some("disabled"),
         _ => None,
     }
 }

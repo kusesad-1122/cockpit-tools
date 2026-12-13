@@ -148,10 +148,11 @@ async fn run_official_background_chat(
             "[OfficialBackground] purpose={purpose} account_id={} registration_id={} model={model}",
             authorization.account.id, authorization.registration_id,
         ));
+        let wire_effort = pelican_wire_reasoning_effort(effort);
         let body = json!({
             "model":model,
             "input":[{"role":"user","content":[{"type":"input_text","text":prompt}]}],
-            "instructions":instructions,"reasoning":{"effort":effort},"store":false,"stream":true,
+            "instructions":instructions,"reasoning":{"effort":wire_effort},"store":false,"stream":true,
         });
         // Send once. A failed/uncertain generation must never be replayed using
         // the original credential, another model, or another account.

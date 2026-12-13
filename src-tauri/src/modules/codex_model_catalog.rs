@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::Path;
-use std::sync::{Arc, LazyLock, OnceLock, RwLock, atomic::{AtomicBool, AtomicU64, Ordering}};
+use std::sync::{Arc, LazyLock, Once, OnceLock, RwLock, atomic::{AtomicBool, AtomicU64, Ordering}};
 use std::time::Duration;
 
 use reqwest::Client;
@@ -9,7 +9,8 @@ use serde_json::{Map, Value};
 use tokio::sync::{Mutex, OnceCell};
 
 use super::{
-    atomic_write, codex_account::is_retired_gpt55_model, codex_wakeup::is_codex_model_before_5_5,
+    atomic_write, codex_account::is_retired_gpt55_model,
+    codex_wakeup::{codex_model_version, is_codex_model_before_5_5},
     codex_model_prices::{self, PriceBook}, config, logger,
 };
 
@@ -20,13 +21,20 @@ const SECONDARY_URL: &str = "https://models.router-for.me/codex_client_models.js
 const PROJECT_MODELS_URL: &str = "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/main/resources/codex/codex_client_models.json";
 const PRICES_URL: &str = "https://raw.githubusercontent.com/jlcodes99/cockpit-tools/main/resources/codex/model_prices.json";
 const REFRESH_INTERVAL: Duration = Duration::from_secs(60 * 60);
+pub(crate) const GPT_6_3_ASTRA_MODEL_ID: &str = "gpt-6.3-astra";
 pub(crate) const GPT_6_2_SOL_MODEL_ID: &str = "gpt-6.2-sol";
 pub(crate) const GPT_6_2_ASTRA_MODEL_ID: &str = "gpt-6.2-astra";
 pub(crate) const GPT_6_2_MODELS: [&str; 2] = [GPT_6_2_SOL_MODEL_ID, GPT_6_2_ASTRA_MODEL_ID];
-pub(crate) const RECOMMENDED_FRONTIER_MODELS: [&str; 7] = [
-    "gpt-6.1-sol",
+pub(crate) const FRONTIER_6_2_PLUS_MODELS: [&str; 3] = [
+    GPT_6_3_ASTRA_MODEL_ID,
     GPT_6_2_SOL_MODEL_ID,
     GPT_6_2_ASTRA_MODEL_ID,
+];
+pub(crate) const RECOMMENDED_FRONTIER_MODELS: [&str; 8] = [
+    GPT_6_3_ASTRA_MODEL_ID,
+    GPT_6_2_SOL_MODEL_ID,
+    GPT_6_2_ASTRA_MODEL_ID,
+    "gpt-6.1-sol",
     "gpt-6.1-terra",
     "gpt-6-astra",
     "gpt-6-sol",
@@ -45,6 +53,7 @@ static ACTIVE: LazyLock<RwLock<CatalogSnapshot>> = LazyLock::new(|| RwLock::new(
     source: CatalogSource::Embedded,
 }));
 static CACHE_LOADED: OnceCell<()> = OnceCell::const_new();
+static SYNC_CACHE_LOADED: Once = Once::new();
 static WORKER_STARTED: AtomicBool = AtomicBool::new(false);
 static REFRESH_GENERATION: AtomicU64 = AtomicU64::new(0);
 static REFRESH: Mutex<Option<RefreshReport>> = Mutex::const_new(None);
@@ -110,27 +119,39 @@ fn cache_paths() -> (std::path::PathBuf, std::path::PathBuf) {
     (dir.join("codex-client-models.cache.json"), dir.join("codex-model-prices.cache.json"))
 }
 
-async fn load_cached_data() {
-    CACHE_LOADED.get_or_init(|| async {
-        let changed = tokio::task::spawn_blocking(|| {
-            let (models_path, prices_path) = cache_paths();
-            let models = read_cache(&models_path);
-            let prices = read_cache_bytes(&prices_path).and_then(|data| codex_model_prices::parse_remote(&data));
-            let mut active = ACTIVE.write().unwrap_or_else(|err| err.into_inner());
-            let mut changed = false;
+fn load_cached_data_sync() -> bool {
+    let mut changed = false;
+    SYNC_CACHE_LOADED.call_once(|| {
+        let (models_path, prices_path) = cache_paths();
+        let models = read_cache(&models_path);
+        let prices = read_cache_bytes(&prices_path).and_then(|data| codex_model_prices::parse_remote(&data));
+        let mut active = ACTIVE.write().unwrap_or_else(|err| err.into_inner());
+        if active.source == CatalogSource::Embedded {
             if let Ok(models) = models {
                 changed = active.models.as_ref() != &models;
                 active.models = Arc::new(models);
                 active.source = CatalogSource::Cache;
             }
-            if let Ok(prices) = prices {
-                if prices.revision > active.prices.revision {
-                    active.prices = Arc::new(prices);
-                    changed = true;
-                }
+        }
+        if let Ok(prices) = prices {
+            if prices.revision > active.prices.revision {
+                active.prices = Arc::new(prices);
+                changed = true;
             }
-            changed
-        }).await.unwrap_or(false);
+        }
+    });
+    changed
+}
+
+pub(crate) fn ensure_cached_data_loaded() {
+    if load_cached_data_sync() {
+        super::codex_local_access::emit_local_access_state_updated();
+    }
+}
+
+async fn load_cached_data() {
+    CACHE_LOADED.get_or_init(|| async {
+        let changed = tokio::task::spawn_blocking(load_cached_data_sync).await.unwrap_or(false);
         if changed {
             super::codex_local_access::emit_local_access_state_updated();
         }
@@ -570,7 +591,63 @@ fn validate_catalog(catalog: &Value) -> Result<(), String> {
 }
 
 pub(crate) fn recommended_models() -> Vec<(String, String)> {
+    ensure_cached_data_loaded();
     recommended_models_from_catalog(&snapshot())
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct CatalogPresetMetadata {
+    pub id: String,
+    pub display_name: String,
+    pub reasoning_efforts: Vec<String>,
+    pub default_reasoning_effort: Option<String>,
+}
+
+pub(crate) fn catalog_preset_metadata() -> Vec<CatalogPresetMetadata> {
+    ensure_cached_data_loaded();
+    catalog_preset_metadata_from_value(&snapshot())
+}
+
+pub(crate) fn catalog_preset_metadata_from_value(catalog: &Value) -> Vec<CatalogPresetMetadata> {
+    let Some(models) = catalog.get("models").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let by_id: HashMap<String, &Value> = models
+        .iter()
+        .filter_map(|model| {
+            let slug = model.get("slug").and_then(Value::as_str)?.trim();
+            (!slug.is_empty()).then(|| (normalized_id(slug), model))
+        })
+        .collect();
+    recommended_models_from_catalog(catalog)
+        .into_iter()
+        .map(|(id, display_name)| {
+            let entry = by_id.get(&normalized_id(&id));
+            let reasoning_efforts = entry
+                .and_then(|model| model.get("supported_reasoning_levels"))
+                .and_then(Value::as_array)
+                .map(|levels| {
+                    levels
+                        .iter()
+                        .filter_map(|level| level.get("effort").and_then(Value::as_str))
+                        .map(|effort| effort.trim().to_ascii_lowercase())
+                        .filter(|effort| !effort.is_empty())
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            let default_reasoning_effort = entry
+                .and_then(|model| model.get("default_reasoning_level"))
+                .and_then(Value::as_str)
+                .map(|effort| effort.trim().to_ascii_lowercase())
+                .filter(|effort| !effort.is_empty());
+            CatalogPresetMetadata {
+                id,
+                display_name,
+                reasoning_efforts,
+                default_reasoning_effort,
+            }
+        })
+        .collect()
 }
 
 pub(crate) fn bundled_recommended_models() -> Vec<(String, String)> {
@@ -622,10 +699,17 @@ fn recommended_models_from_catalog(catalog: &Value) -> Vec<(String, String)> {
             name.to_string(),
         ));
     }
-    recommended.sort_by_key(|(priority, id, _)| (
-        recommended_model_rank(id).unwrap_or(usize::MAX),
-        *priority,
-    ));
+    recommended.sort_by_key(|(priority, id, _)| {
+        let rank = recommended_model_rank(id);
+        let version = codex_model_version(id);
+        match (rank, version) {
+            // Newly released upstream frontier models (>= 6.3 and not yet in the bundled rank list)
+            // surface automatically ahead of older generations.
+            (None, Some(v)) if v >= (6, 3) => (0usize, std::cmp::Reverse(v), *priority, 0usize),
+            (Some(r), _) => (1usize, std::cmp::Reverse((0, 0)), 0i64, r),
+            (None, v) => (2usize, std::cmp::Reverse(v.unwrap_or((0, 0))), *priority, usize::MAX),
+        }
+    });
     recommended
         .into_iter()
         .map(|(_, id, name)| (id, name))
@@ -636,4 +720,45 @@ pub(crate) fn is_recommended_model(id: &str) -> bool {
     recommended_models()
         .iter()
         .any(|model| model.0.eq_ignore_ascii_case(id.trim()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bundled_catalog_places_gpt_6_3_astra_first_and_exposes_persistent_effort() {
+        let bundled = bundled_recommended_models();
+        let ids: Vec<&str> = bundled.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(
+            &ids[..5],
+            &[
+                "gpt-6.3-astra",
+                "gpt-6.2-sol",
+                "gpt-6.2-astra",
+                "gpt-6.1-sol",
+                "gpt-6.1-terra",
+            ]
+        );
+        let presets = catalog_preset_metadata_from_value(&embedded());
+        let astra_63 = presets
+            .iter()
+            .find(|entry| entry.id == "gpt-6.3-astra")
+            .expect("bundled catalog must contain gpt-6.3-astra");
+        assert!(astra_63.reasoning_efforts.iter().any(|e| e == "persistent"));
+    }
+
+    #[test]
+    fn unseen_future_frontier_models_automatically_rank_ahead_of_older_generations() {
+        let mut catalog = (*embedded()).clone();
+        let mut future_model = catalog["models"][0].clone();
+        future_model["slug"] = Value::String("gpt-6.4-astra".into());
+        future_model["display_name"] = Value::String("GPT-6.4-Astra".into());
+        future_model["priority"] = Value::from(1);
+        catalog["models"].as_array_mut().unwrap().push(future_model);
+
+        let recommended = recommended_models_from_catalog(&catalog);
+        assert_eq!(recommended[0].0, "gpt-6.4-astra");
+        assert_eq!(recommended[1].0, "gpt-6.3-astra");
+    }
 }

@@ -124,7 +124,8 @@
     "benchmarks": {
       "animation": "Pelikan animasyonu",
       "candy": "Şeker mantığı",
-      "custom": "Özel"
+      "custom": "Özel",
+      "degradedProbe": "Risk Kısıtlaması Tespiti (6.3 Astra · Persistent)"
     },
     "benchmark": "Test sorusu",
     "results": "Test sonuçları",
@@ -224,7 +225,16 @@
     "providerModelMismatch": "Model farklı: istenen {{requested}}, dönen {{responded}}.",
     "providerSearch": "Sağlayıcı veya anahtar adı ara",
     "providerEmpty": "Eşleşen sağlayıcı yok",
-    "providerClear": "Seçimi temizle"
+    "providerClear": "Seçimi temizle",
+    "degradedProbeReference": "gpt-6.3-astra modeline persistent düşünme düzeyiyle (protokolde reasoning.effort = \"disabled\") istek gönderir. Normal hesaplar gerçek 6.3 Astra modeline ulaşır ve yanıt alır; risk kontrolüyle düşürülen hesaplar \"disabled\" değerini reddeden gpt-5.6-luna havuzuna yönlendirilir. Paket, kota, kimlik doğrulama veya ağ hataları düşürülme sayılmaz.",
+    "degradedProbe": {
+      "normal": "Kısıtlama Yok · disabled kabul edildi",
+      "degraded": "Kısıtlama Şüphesi · Düşük havuza yönlendirildi",
+      "inconclusive": "Belirsiz · disabled dışı istek hatası",
+      "normalNote": "Sunucu reasoning.effort = \"disabled\" parametresini kabul etti ve 5.6 Luna havuzuna düşmeden normal yanıt verdi.",
+      "degradedNote": "Sunucu \"disabled\" düşünme düzeyini reddetti; bu durum gpt-5.6-luna düşürülmüş havuzuna yönlendirmeyle örtüşüyor.",
+      "inconclusiveNote": "İstek paket yetkisi, kota, oturum veya ağ nedeniyle başarısız oldu. Ham mesaj için hatayı görüntüleyin."
+    }
   },
   "proxyManagement": {
     "subtitle": "Paylaşılan proxy sunucularını, varsayılan yolu ve hesap bağlantılarını yönetin.",
@@ -4353,7 +4363,8 @@
         "high": "Yüksek",
         "xhigh": "Çok yüksek",
         "max": "Maks.",
-        "ultra": "En üst"
+        "ultra": "En üst",
+        "persistent": "Sürekli"
       },
       "scheduleQuotaResetHint": "Görev, hesabın en son kaydedilen kota sıfırlama zamanına göre tetiklenir. Codex otomatik yenileme aralığı mevcut ayarda kalır.",
       "scheduleQuotaResetSummary": "Kota sıfırlamasından sonra çalıştır",

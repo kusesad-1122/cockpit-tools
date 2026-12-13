@@ -1,6 +1,12 @@
 use crate::modules::codex_pelican::{
     self, Artifact, Batch, CleanupSummary, History, RetentionSettings, StartRequest,
 };
+use crate::modules::codex_wakeup::{self, CodexWakeupModelPreset};
+
+#[tauri::command]
+pub async fn codex_pelican_models() -> Result<Vec<CodexWakeupModelPreset>, String> {
+    codex_wakeup::run_state_task(|| Ok(codex_wakeup::load_pelican_model_presets())).await
+}
 
 #[tauri::command]
 pub async fn codex_pelican_start(

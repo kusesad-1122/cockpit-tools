@@ -124,7 +124,8 @@
     "benchmarks": {
       "animation": "Animacja pelikana",
       "candy": "Zagadka z cukierkami",
-      "custom": "Własne"
+      "custom": "Własne",
+      "degradedProbe": "Wykrywanie degradacji (6.3 Astra · Persistent)"
     },
     "benchmark": "Zadanie",
     "results": "Wyniki testu",
@@ -224,7 +225,16 @@
     "providerModelMismatch": "Inny model: żądano {{requested}}, otrzymano {{responded}}.",
     "providerSearch": "Szukaj dostawcy lub nazwy klucza",
     "providerEmpty": "Brak pasujących dostawców",
-    "providerClear": "Wyczyść wybór"
+    "providerClear": "Wyczyść wybór",
+    "degradedProbeReference": "Wysyła zapytanie do gpt-6.3-astra z trybem persistent (w protokole reasoning.effort = \"disabled\"). Normalne konta trafiają do prawdziwego modelu 6.3 Astra i odpowiadają poprawnie; konta objęte ograniczeniem ryzyka są kierowane do zdegradowanej puli gpt-5.6-luna, która odrzuca wartość \"disabled\". Błędy planu, limitu, autoryzacji lub sieci nie oznaczają degradacji.",
+    "degradedProbe": {
+      "normal": "Brak degradacji · zaakceptowano disabled",
+      "degraded": "Podejrzenie degradacji · Zdegradowana pula",
+      "inconclusive": "Nierozstrzygnięte · Inny błąd żądania",
+      "normalNote": "Serwer zaakceptował reasoning.effort = \"disabled\" i odpowiedział normalnie bez przekierowania do 5.6 Luna.",
+      "degradedNote": "Serwer odrzucił poziom \"disabled\", co odpowiada przekierowaniu konta do zdegradowanej puli gpt-5.6-luna.",
+      "inconclusiveNote": "Żądanie nie powiodło się z powodu planu, limitu, autoryzacji lub sieci. Sprawdź szczegóły w podglądzie błędu."
+    }
   },
   "proxyManagement": {
     "subtitle": "Zarządzaj wspólnymi serwerami proxy, trasą domyślną i powiązaniami kont.",
@@ -4353,7 +4363,8 @@
         "high": "Wysoki",
         "xhigh": "Bardzo wysoki",
         "max": "Maks.",
-        "ultra": "Ekstremalny"
+        "ultra": "Ekstremalny",
+        "persistent": "Trwały"
       },
       "scheduleQuotaResetHint": "Zadanie uruchomi się według ostatniego zapisanego czasu resetu limitu konta. Interwał automatycznego odświeżania Codex pozostanie bez zmian.",
       "scheduleQuotaResetSummary": "Uruchom po resecie limitu",

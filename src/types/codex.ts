@@ -80,7 +80,7 @@ export interface CodexModelConfigImportPreview {
   defaultModelId: string | null;
 }
 
-export type CodexReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra';
+export type CodexReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | 'persistent';
 
 export interface CodexQuickConfig {
   context_window_1m: boolean;

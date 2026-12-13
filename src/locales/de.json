@@ -124,7 +124,8 @@
     "benchmarks": {
       "animation": "Pelikan-Animation",
       "candy": "Bonbon-Logik",
-      "custom": "Eigene"
+      "custom": "Eigene",
+      "degradedProbe": "Degradierungsprüfung (6.3 Astra · Persistent)"
     },
     "benchmark": "Testaufgabe",
     "results": "Testergebnisse",
@@ -224,7 +225,16 @@
     "providerModelMismatch": "Modellabweichung: angefordert {{requested}}, erhalten {{responded}}.",
     "providerSearch": "Anbieter oder Schlüsselnamen suchen",
     "providerEmpty": "Keine passenden Anbieter",
-    "providerClear": "Auswahl leeren"
+    "providerClear": "Auswahl leeren",
+    "degradedProbeReference": "Sendet eine Anfrage an gpt-6.3-astra im Modus persistent (überträgt reasoning.effort = \"disabled\"). Normale Konten erreichen das echte 6.3 Astra und antworten regulär; durch Risikokontrolle gedrosselte Einzelkonten werden auf einen gpt-5.6-luna-Pool umgeleitet, der \"disabled\" ablehnt. Tarif-, Kontingent-, Authentifizierungs- oder Netzwerkfehler gelten nicht als Degradierung.",
+    "degradedProbe": {
+      "normal": "Nicht gedrosselt · disabled akzeptiert",
+      "degraded": "Verdacht auf Drosselung · Degradierungspool",
+      "inconclusive": "Nicht eindeutig · Kein disabled-Parameterfehler",
+      "normalNote": "Der Endpunkt hat reasoning.effort = \"disabled\" akzeptiert und regulär geantwortet.",
+      "degradedNote": "Der Endpunkt hat die Denkstufe \"disabled\" abgelehnt – typisch für die Umleitung auf gpt-5.6-luna.",
+      "inconclusiveNote": "Fehlgeschlagen wegen Tarif, Kontingent, Anmeldung oder Netzwerk. Prüfen Sie die Originalmeldung über Fehler anzeigen."
+    }
   },
   "proxyManagement": {
     "subtitle": "Gemeinsame Proxys, Standardroute und Kontozuweisungen verwalten.",
@@ -4353,7 +4363,8 @@
         "high": "Hoch",
         "xhigh": "Sehr hoch",
         "max": "Maximal",
-        "ultra": "Extrem"
+        "ultra": "Extrem",
+        "persistent": "Dauerhaft"
       },
       "scheduleQuotaResetHint": "Die Aufgabe startet zum zuletzt erfassten Zeitpunkt der Kontingent-Zurücksetzung des Kontos. Das automatische Aktualisierungsintervall von Codex bleibt unverändert.",
       "scheduleQuotaResetSummary": "Nach Kontingent-Reset ausführen",

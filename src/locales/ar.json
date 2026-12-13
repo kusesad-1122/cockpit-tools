@@ -124,7 +124,8 @@
     "benchmarks": {
       "animation": "تحريك البجع",
       "candy": "منطق الحلوى",
-      "custom": "مخصص"
+      "custom": "مخصص",
+      "degradedProbe": "فحص خفض الأداء الرقابي (6.3 Astra · Persistent)"
     },
     "benchmark": "مسألة الاختبار",
     "results": "نتائج الاختبار",
@@ -224,7 +225,16 @@
     "providerModelMismatch": "النموذج مختلف: المطلوب {{requested}}، المستلم {{responded}}.",
     "providerSearch": "ابحث عن مزوّد أو اسم مفتاح",
     "providerEmpty": "لا توجد مزوّدات مطابقة",
-    "providerClear": "مسح التحديد"
+    "providerClear": "مسح التحديد",
+    "degradedProbeReference": "يرسل طلباً إلى gpt-6.3-astra بشدة تفكير persistent (تُمرَّر بروتوكولياً كقيمة reasoning.effort = \"disabled\"). الحسابات السليمة تصل إلى 6.3 Astra الفعلي وترد بشكل طبيعي، بينما الحسابات الخاضعة لتقييد المخاطر تُوجَّه إلى تجمع gpt-5.6-luna الذي يرفض القيمة \"disabled\". أخطاء الخطة أو الحصة أو المصادقة أو الشبكة لا تُحتسب خفض أداء.",
+    "degradedProbe": {
+      "normal": "سليم · تم قبول disabled",
+      "degraded": "اشتباه خفض أداء · موجّه للتجمع المخفّض",
+      "inconclusive": "غير حاسم · خطأ غير متعلق بالمعامل disabled",
+      "normalNote": "قبل الخادم المعامل reasoning.effort = \"disabled\" وأجاب بشكل طبيعي دون تحويل إلى 5.6 Luna.",
+      "degradedNote": "رفض الخادم شدة التفكير \"disabled\" وهو ما يطابق التحويل الرقابي إلى تجمع gpt-5.6-luna المخفّض.",
+      "inconclusiveNote": "فشل الطلب بسبب صلاحية الخطة أو الحصة أو المصادقة أو الشبكة. افتح عرض الخطأ لمراجعة النص الأصلي."
+    }
   },
   "proxyManagement": {
     "subtitle": "إدارة موارد الوكيل المشتركة والمسار الافتراضي وربط الحسابات.",
@@ -4400,7 +4410,8 @@
         "high": "عالٍ",
         "xhigh": "عالٍ جداً",
         "max": "الأقصى",
-        "ultra": "فائق"
+        "ultra": "فائق",
+        "persistent": "مستمر"
       },
       "scheduleQuotaResetHint": "تعمل المهمة وفق آخر موعد مسجل لإعادة تعيين حصة الحساب. يبقى فاصل التحديث التلقائي لـ Codex كما هو.",
       "scheduleQuotaResetSummary": "التشغيل بعد إعادة تعيين الحصة",

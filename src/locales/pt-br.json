@@ -124,7 +124,8 @@
     "benchmarks": {
       "animation": "Animação de pelicano",
       "candy": "Lógica de balas",
-      "custom": "Personalizado"
+      "custom": "Personalizado",
+      "degradedProbe": "Detecção de degradação (6.3 Astra · Persistent)"
     },
     "benchmark": "Questão",
     "results": "Resultados do teste",
@@ -224,7 +225,16 @@
     "providerModelMismatch": "Modelo diferente: solicitado {{requested}}, recebido {{responded}}.",
     "providerSearch": "Buscar fornecedor ou nome da chave",
     "providerEmpty": "Nenhum fornecedor correspondente",
-    "providerClear": "Limpar seleção"
+    "providerClear": "Limpar seleção",
+    "degradedProbeReference": "Envia uma requisição ao gpt-6.3-astra no modo persistent (enviado no protocolo como reasoning.effort = \"disabled\"). Contas normais atingem o 6.3 Astra real e respondem normalmente; contas degradadas por controle de risco são roteadas para o pool gpt-5.6-luna, que rejeita \"disabled\". Erros de plano, cota, autenticação ou rede não contam como degradação.",
+    "degradedProbe": {
+      "normal": "Sem degradação · disabled aceito",
+      "degraded": "Degradação suspeita · Pool degradado",
+      "inconclusive": "Inconclusivo · Falha fora do parâmetro disabled",
+      "normalNote": "O servidor aceitou reasoning.effort = \"disabled\" e respondeu normalmente sem desvio para o 5.6 Luna.",
+      "degradedNote": "O servidor rejeitou o esforço \"disabled\", padrão compatível com roteamento ao pool degradado gpt-5.6-luna.",
+      "inconclusiveNote": "Falha causada por plano, cota, autenticação ou rede. Clique em Ver erro para conferir a mensagem original."
+    }
   },
   "proxyManagement": {
     "subtitle": "Gerencie proxies compartilhados, a rota padrão e os vínculos de contas.",
@@ -4353,7 +4363,8 @@
         "high": "Alto",
         "xhigh": "Muito alto",
         "max": "Máximo",
-        "ultra": "Extremo"
+        "ultra": "Extremo",
+        "persistent": "Persistente"
       },
       "scheduleQuotaResetHint": "A tarefa é acionada com base no horário de redefinição da cota mais recente registrado na conta. O intervalo de atualização automática do Codex é mantido.",
       "scheduleQuotaResetSummary": "Executar após redefinição de cota",

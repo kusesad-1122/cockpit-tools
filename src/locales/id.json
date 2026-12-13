@@ -124,7 +124,8 @@
     "benchmarks": {
       "animation": "Animasi pelikan",
       "candy": "Logika permen",
-      "custom": "Kustom"
+      "custom": "Kustom",
+      "degradedProbe": "Deteksi Degradasi Risiko (6.3 Astra · Persistent)"
     },
     "benchmark": "Soal uji",
     "results": "Hasil pengujian",
@@ -224,7 +225,16 @@
     "providerModelMismatch": "Model berbeda: diminta {{requested}}, diterima {{responded}}.",
     "providerSearch": "Cari penyedia atau nama kunci",
     "providerEmpty": "Tidak ada penyedia yang cocok",
-    "providerClear": "Hapus pilihan"
+    "providerClear": "Hapus pilihan",
+    "degradedProbeReference": "Mengirim permintaan ke gpt-6.3-astra dengan tingkat penalaran persistent (dikirim sebagai reasoning.effort = \"disabled\"). Akun normal mencapai 6.3 Astra asli dan membalas normal; akun yang terkena pembatasan risiko diarahkan ke pool gpt-5.6-luna yang menolak nilai \"disabled\". Kegagalan paket, kuota, autentikasi, atau jaringan tidak dihitung sebagai degradasi.",
+    "degradedProbe": {
+      "normal": "Normal · disabled diterima",
+      "degraded": "Terindikasi Degradasi · Masuk pool degradasi",
+      "inconclusive": "Belum dapat dipastikan · Kegagalan non-disabled",
+      "normalNote": "Upstream menerima reasoning.effort = \"disabled\" dan membalas normal tanpa dialihkan ke 5.6 Luna.",
+      "degradedNote": "Upstream menolak tingkat penalaran \"disabled\", sesuai pola pengalihan risiko ke pool gpt-5.6-luna.",
+      "inconclusiveNote": "Permintaan gagal karena akses paket, kuota, autentikasi, atau jaringan. Buka Lihat kesalahan untuk detail asli."
+    }
   },
   "proxyManagement": {
     "subtitle": "Kelola proksi bersama, rute bawaan, dan tautan akun.",
@@ -4552,7 +4562,8 @@
         "high": "Tinggi",
         "xhigh": "Sangat Tinggi",
         "max": "Maks",
-        "ultra": "Tertinggi"
+        "ultra": "Tertinggi",
+        "persistent": "Persisten"
       }
     },
     "sessionManager": {

@@ -1,7 +1,7 @@
 import type { CodexExperimentalModelDefinition, CodexReasoningEffort } from '../types/codex';
 
 export const CODEX_REASONING_EFFORT_ORDER: readonly CodexReasoningEffort[] = [
-  'low', 'medium', 'high', 'xhigh', 'max', 'ultra',
+  'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent',
 ];
 
 export function sortCodexReasoningEfforts(efforts: readonly CodexReasoningEffort[]): CodexReasoningEffort[] {

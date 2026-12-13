@@ -124,7 +124,8 @@
     "benchmarks": {
       "animation": "ペリカン動画",
       "candy": "キャンディ推論",
-      "custom": "カスタム"
+      "custom": "カスタム",
+      "degradedProbe": "リスク制限劣化チェック（6.3 Astra · Persistent）"
     },
     "benchmark": "テスト問題",
     "results": "テスト結果",
@@ -224,7 +225,16 @@
     "providerModelMismatch": "モデル不一致：要求 {{requested}}、応答 {{responded}}。",
     "providerSearch": "プロバイダーやキー名を検索",
     "providerEmpty": "一致するプロバイダーがありません",
-    "providerClear": "選択を解除"
+    "providerClear": "選択を解除",
+    "degradedProbeReference": "gpt-6.3-astra に persistent 思考強度（通信上は reasoning.effort = \"disabled\"）でリクエストを送信します。正常なアカウントは本物の 6.3 Astra に到達して応答しますが、個別リスク制限を受けたアカウントは \"disabled\" 非対応の gpt-5.6-luna 劣化プールへルーティングされ未対応エラーになります。プラン権限・クォータ・認証・通信エラーは劣化と判定しません。",
+    "degradedProbe": {
+      "normal": "劣化なし · disabled 検証通過",
+      "degraded": "劣化の疑い · 劣化プールへ誘導",
+      "inconclusive": "判定不可 · disabled 以外のエラー",
+      "normalNote": "reasoning.effort = \"disabled\" が受理され正常に応答しました。5.6 Luna 劣化プールには誘導されていません。",
+      "degradedNote": "上流が disabled 思考強度を拒否しました。gpt-5.6-luna 劣化プールへのルーティング特徴と一致します。",
+      "inconclusiveNote": "プラン制限、クォータ切れ、認証、またはネットワーク等の理由で失敗しました。「エラーを表示」で詳細を確認してください。"
+    }
   },
   "proxyManagement": {
     "subtitle": "共有プロキシ、既定の経路、アカウントの割り当てを管理します。",
@@ -4353,7 +4363,8 @@
         "high": "高",
         "xhigh": "最高",
         "max": "最大",
-        "ultra": "極限"
+        "ultra": "極限",
+        "persistent": "持続"
       },
       "scheduleQuotaResetHint": "アカウントに最後に記録されたクォータのリセット時刻に基づいてタスクを実行します。Codex の自動更新間隔は現在の設定のままです。",
       "scheduleQuotaResetSummary": "クォータリセット後に実行",

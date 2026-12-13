@@ -4,7 +4,7 @@ export type CodexLocalAccessClientBaseUrlHost = "localhost" | "127.0.0.1";
 export type CodexLocalAccessImageGenerationMode =
   "enabled" | "images_only" | "disabled";
 export type CodexLocalAccessGatewayMode = "legacy" | "sidecar" | "native";
-export type CodexApiKeyReasoningCeiling = "none" | "minimal" | import("./codex").CodexReasoningEffort;
+export type CodexApiKeyReasoningCeiling = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
 
 export type CodexLocalAccessRequestKind =
   "text" | "image_generation" | "image_edit" | "other";

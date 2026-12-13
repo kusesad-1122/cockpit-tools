@@ -124,7 +124,8 @@
     "benchmarks": {
       "animation": "Animace pelikána",
       "candy": "Úloha s bonbony",
-      "custom": "Vlastní"
+      "custom": "Vlastní",
+      "degradedProbe": "Test degradace (6.3 Astra · Persistent)"
     },
     "benchmark": "Úloha",
     "results": "Výsledky testu",
@@ -224,7 +225,16 @@
     "providerModelMismatch": "Jiný model: požadován {{requested}}, obdržen {{responded}}.",
     "providerSearch": "Hledat poskytovatele nebo název klíče",
     "providerEmpty": "Žádní odpovídající poskytovatelé",
-    "providerClear": "Zrušit výběr"
+    "providerClear": "Zrušit výběr",
+    "degradedProbeReference": "Odešle dotaz na gpt-6.3-astra s intenzitou persistent (na úrovni protokolu reasoning.effort = \"disabled\"). Běžné účty zasáhnou skutečný model 6.3 Astra a normálně odpoví; rizikově omezené účty jsou přesměrovány do degradovaného fondu gpt-5.6-luna, který hodnotu \"disabled\" odmítne. Chyby tarifu, kvóty, ověření či sítě se jako degradace nehodnotí.",
+    "degradedProbe": {
+      "normal": "Bez degradace · disabled přijato",
+      "degraded": "Podezření na degradaci · Degradovaný fond",
+      "inconclusive": "Nelze určit · Jiná chyba požadavku",
+      "normalNote": "Server přijal reasoning.effort = \"disabled\" a vrátil standardní odpověď bez přesměrování na 5.6 Luna.",
+      "degradedNote": "Server odmítl úroveň \"disabled\", což odpovídá přesměrování do degradovaného fondu gpt-5.6-luna.",
+      "inconclusiveNote": "Požadavek selhal kvůli tarifu, kvótě, ověření nebo síti. Původní zprávu zobrazíte tlačítkem chyby."
+    }
   },
   "proxyManagement": {
     "subtitle": "Spravujte sdílené proxy servery, výchozí trasu a vazby účtů.",
@@ -4353,7 +4363,8 @@
         "high": "Vysoká",
         "xhigh": "Velmi vysoká",
         "max": "Maximální",
-        "ultra": "Extrémní"
+        "ultra": "Extrémní",
+        "persistent": "Trvalá"
       },
       "scheduleQuotaResetHint": "Úloha se spustí podle posledního zaznamenaného času resetu kvóty účtu. Interval automatického obnovení Codexu zůstane stejný.",
       "scheduleQuotaResetSummary": "Spustit po resetu kvóty",

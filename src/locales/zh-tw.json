@@ -124,7 +124,8 @@
     "benchmarks": {
       "animation": "鵜鶘動畫",
       "candy": "糖果推理",
-      "custom": "自訂"
+      "custom": "自訂",
+      "degradedProbe": "風控降智檢測（6.3 Astra · Persistent）"
     },
     "benchmark": "測試題目",
     "results": "測試結果",
@@ -224,7 +225,16 @@
     "providerModelMismatch": "模型不一致：請求 {{requested}}，回傳 {{responded}}。",
     "providerSearch": "搜尋供應商或 Key 名稱",
     "providerEmpty": "沒有符合的供應商",
-    "providerClear": "清除選取"
+    "providerClear": "清除選取",
+    "degradedProbeReference": "向 gpt-6.3-astra 發起 persistent 思考強度請求（協定層傳送 reasoning.effort = \"disabled\"）。正常帳號命中真實 6.3 Astra 並正常回覆；單帳號風控型降智會被路由至不支援 disabled 的 gpt-5.6-luna 降智池並回傳參數不支援錯誤。方案限制、額度耗盡、驗證或網路異常不計為降智。",
+    "degradedProbe": {
+      "normal": "未降智 · 已通過 disabled 校驗",
+      "degraded": "疑似風控降智 · 命中降智池",
+      "inconclusive": "無法判定 · 非 disabled 參數錯誤",
+      "normalNote": "模型接受了 reasoning.effort = \"disabled\" 並正常回傳回覆，未路由至 5.6 Luna 降智池。",
+      "degradedNote": "上游拒絕了 disabled 思考強度，符合單帳號風控路由至 gpt-5.6-luna 降智池的特徵。",
+      "inconclusiveNote": "請求因方案權限、配額、驗證或網路等其他原因失敗，請點擊「查看錯誤」核對原始訊息。"
+    }
   },
   "proxyManagement": {
     "subtitle": "管理共用的代理資源、預設出口和帳號綁定。",
@@ -4485,7 +4495,8 @@
         "high": "高",
         "xhigh": "超高",
         "max": "最高",
-        "ultra": "極致"
+        "ultra": "極致",
+        "persistent": "持續"
       },
       "scheduleQuotaResetHint": "任務依帳號最近記錄的配額重置時間觸發。Codex 自動更新間隔維持原設定。",
       "scheduleQuotaResetSummary": "配額重置後觸發",

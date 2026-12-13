@@ -124,7 +124,8 @@
     "benchmarks": {
       "animation": "Animación de pelícano",
       "candy": "Lógica de caramelos",
-      "custom": "Personalizado"
+      "custom": "Personalizado",
+      "degradedProbe": "Detección de degradación (6.3 Astra · Persistent)"
     },
     "benchmark": "Ejercicio",
     "results": "Resultados",
@@ -224,7 +225,16 @@
     "providerModelMismatch": "Modelo diferente: solicitado {{requested}}, recibido {{responded}}.",
     "providerSearch": "Buscar proveedor o nombre de clave",
     "providerEmpty": "No hay proveedores coincidentes",
-    "providerClear": "Borrar selección"
+    "providerClear": "Borrar selección",
+    "degradedProbeReference": "Envía una solicitud a gpt-6.3-astra con esfuerzo persistent (se transmite como reasoning.effort = \"disabled\"). Las cuentas normales llegan a 6.3 Astra real y responden con normalidad; las cuentas degradadas por control de riesgo se redirigen al grupo gpt-5.6-luna que rechaza \"disabled\". Los fallos de plan, cuota, autenticación o red no se marcan como degradación.",
+    "degradedProbe": {
+      "normal": "Sin degradación · disabled aceptado",
+      "degraded": "Degradación detectada · Grupo degradado",
+      "inconclusive": "No concluyente · Otro error de solicitud",
+      "normalNote": "El servidor aceptó reasoning.effort = \"disabled\" y respondió normalmente sin desviar a 5.6 Luna.",
+      "degradedNote": "El servidor rechazó el valor \"disabled\", coincidiendo con el desvío al grupo degradado gpt-5.6-luna.",
+      "inconclusiveNote": "La solicitud falló por permisos del plan, cuota, autenticación o red. Abra Ver error para revisar el detalle."
+    }
   },
   "proxyManagement": {
     "subtitle": "Gestiona los proxies compartidos, la ruta predeterminada y las asignaciones de cuentas.",
@@ -4353,7 +4363,8 @@
         "high": "Alto",
         "xhigh": "Muy alto",
         "max": "Máximo",
-        "ultra": "Extremo"
+        "ultra": "Extremo",
+        "persistent": "Persistente"
       },
       "scheduleQuotaResetHint": "La tarea se activa según la última hora registrada de restablecimiento de la cuota de la cuenta. El intervalo de actualización automática de Codex se mantiene.",
       "scheduleQuotaResetSummary": "Ejecutar tras restablecimiento de cuota",

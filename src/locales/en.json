@@ -124,7 +124,8 @@
     "benchmarks": {
       "animation": "Pelican animation",
       "candy": "Candy reasoning",
-      "custom": "Custom"
+      "custom": "Custom",
+      "degradedProbe": "Degradation Probe (6.3 Astra · Persistent)"
     },
     "benchmark": "Test case",
     "results": "Test results",
@@ -224,7 +225,16 @@
     "providerModelMismatch": "Model mismatch: requested {{requested}}, received {{responded}}.",
     "providerSearch": "Search providers or key names",
     "providerEmpty": "No matching providers",
-    "providerClear": "Clear selection"
+    "providerClear": "Clear selection",
+    "degradedProbeReference": "Sends a request to gpt-6.3-astra with persistent reasoning (sent on the wire as reasoning.effort = \"disabled\"). Normal accounts hit real 6.3 Astra and complete normally; risk-degraded single Codex accounts are routed to a degraded gpt-5.6-luna pool that rejects \"disabled\" as unsupported. Plan entitlement, quota, auth, or network errors are not counted as degradation.",
+    "degradedProbe": {
+      "normal": "Not Degraded · Accepted disabled",
+      "degraded": "Risk-Degraded · Routed to degraded pool",
+      "inconclusive": "Inconclusive · Non-parameter failure",
+      "normalNote": "Upstream accepted reasoning.effort = \"disabled\" and replied normally instead of routing to the 5.6 Luna degraded pool.",
+      "degradedNote": "Upstream rejected the \"disabled\" reasoning effort, matching single-account risk routing to the gpt-5.6-luna degraded pool.",
+      "inconclusiveNote": "The request failed due to plan access, quota, authentication, or network issues. Open View Error to inspect the raw message."
+    }
   },
   "proxyManagement": {
     "subtitle": "Manage shared proxies, the default route, and account bindings.",
@@ -5322,7 +5332,8 @@
         "high": "High",
         "xhigh": "XHigh",
         "max": "Max",
-        "ultra": "Ultra"
+        "ultra": "Ultra",
+        "persistent": "Persistent"
       }
     },
     "sessionManager": {

@@ -483,7 +483,8 @@ pub(super) fn pre_execution(event: &Value) -> bool {
                                 || matches!(
                                     value.as_str(),
                                     Some(
-                                        "none"
+                                        "disabled"
+                                            | "none"
                                             | "minimal"
                                             | "low"
                                             | "medium"
@@ -491,6 +492,7 @@ pub(super) fn pre_execution(event: &Value) -> bool {
                                             | "xhigh"
                                             | "max"
                                             | "ultra"
+                                            | "persistent"
                                     )
                                 )
                         }

@@ -246,6 +246,7 @@ const CODEX_PROVIDER_MODEL_SHELL_POOL: &[&str] = &["gpt-5.6-sol", "gpt-5.6-terra
 // account already exposes those exact models, without assigning them to unrelated
 // overflow models. The retired model remains valid only for explicit API providers.
 const CODEX_PROVIDER_IDENTITY_ONLY_MODEL_IDS: &[&str] = &[
+    crate::modules::codex_model_catalog::GPT_6_3_ASTRA_MODEL_ID,
     crate::modules::codex_model_catalog::GPT_6_2_SOL_MODEL_ID,
     crate::modules::codex_model_catalog::GPT_6_2_ASTRA_MODEL_ID,
     "gpt-6.1-sol",
@@ -2342,10 +2343,7 @@ pub async fn run_official_wakeup_chat(
             }
         ],
         "instructions": "",
-        "reasoning": {
-            "effort": reasoning_effort,
-            "summary": "auto",
-        },
+        "reasoning": pelican_reasoning_payload(reasoning_effort),
         "include": ["reasoning.encrypted_content"],
         "parallel_tool_calls": true,
         "store": false,

@@ -1,11 +1,13 @@
 import { useTranslation } from 'react-i18next';
-import { pelicanBenchmark, scoredPelicanBenchmark } from './pelicanBenchmarks';
+import { isDegradedProbeRun, pelicanBenchmark, scoredPelicanBenchmark } from './pelicanBenchmarks';
 import notices from './benchmarks/benchmarkNotices.json';
 
-export function PelicanReference({ prompt }: { prompt: string }) {
+export function PelicanReference({ prompt, model, effort }: { prompt: string; model?: string; effort?: string }) {
   const { t } = useTranslation();
   const benchmark = scoredPelicanBenchmark(prompt);
-  if (!benchmark && pelicanBenchmark(prompt) !== 'candy') return null;
+  const benchmarkId = pelicanBenchmark(prompt);
+  const showDegradedProbe = benchmarkId === 'degradedProbe' || isDegradedProbeRun(prompt, model, effort);
+  if (!benchmark && benchmarkId !== 'candy' && !showDegradedProbe) return null;
   return <details className="pelican-prompt-details pelican-reference" open>
     <summary>{t('pelican.reference')}</summary>
     {benchmark ? <>
@@ -19,6 +21,6 @@ export function PelicanReference({ prompt }: { prompt: string }) {
       {benchmark.reference && <p className="pelican-muted">{benchmark.reference}</p>}
       <p className="pelican-muted">{t(benchmark.rules.every((rule) => ['json', 'noComma', 'bullets', 'placeholders'].includes(rule.kind)) ? 'pelican.grading.formatOnly' : 'pelican.grading.answerScope')}</p>
       {benchmark.suite !== 'Cockpit' && <details className="pelican-notices"><summary>{t('pelican.license')}</summary><pre>{notices[benchmark.suite]}</pre></details>}
-    </> : <p className="pelican-muted">{t('pelican.candyReference')}</p>}
+    </> : <p className="pelican-muted">{t(showDegradedProbe ? 'pelican.degradedProbeReference' : 'pelican.candyReference')}</p>}
   </details>;
 }

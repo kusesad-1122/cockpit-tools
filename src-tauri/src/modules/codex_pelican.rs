@@ -259,7 +259,16 @@ pub async fn start(app: AppHandle, mut request: StartRequest) -> Result<Batch, S
         || request.model.len() > 200
         || !matches!(
             request.effort.as_str(),
-            "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "ultra"
+            "none"
+                | "minimal"
+                | "low"
+                | "medium"
+                | "high"
+                | "xhigh"
+                | "max"
+                | "ultra"
+                | "persistent"
+                | "disabled"
         )
     {
         return Err("pelican.error.invalidRequest".into());

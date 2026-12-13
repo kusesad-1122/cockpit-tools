@@ -1341,7 +1341,7 @@ fn openai_pricing_family(model: &str) -> String {
 
 fn normalize_known_openai_codex_model(model: &str) -> Option<String> {
     let normalized = openai_pricing_family(model);
-    if crate::modules::codex_model_catalog::GPT_6_2_MODELS.contains(&normalized.as_str()) {
+    if crate::modules::codex_model_catalog::FRONTIER_6_2_PLUS_MODELS.contains(&normalized.as_str()) {
         return Some(normalized);
     }
     if normalized.contains("gpt-6.1-terra") {
@@ -1489,7 +1489,8 @@ fn is_openai_session_long_context_model(model_id: &str) -> bool {
         .unwrap_or_else(|| model_id.trim().to_ascii_lowercase());
     matches!(
         normalized.as_str(),
-        "gpt-6.2-sol"
+        "gpt-6.3-astra"
+            | "gpt-6.2-sol"
             | "gpt-6.2-astra"
             | "gpt-6.1-sol"
             | "gpt-6.1-terra"

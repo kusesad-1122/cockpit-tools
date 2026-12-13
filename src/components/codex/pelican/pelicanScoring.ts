@@ -1,6 +1,44 @@
-import { scoredPelicanBenchmark } from './pelicanBenchmarks.ts';
+import { isDegradedProbeRun, scoredPelicanBenchmark } from './pelicanBenchmarks.ts';
 import { exactJsonEqual, parseExactJson } from './benchmarks/strictJson.ts';
 import type { BenchmarkRule, JsonValue } from './benchmarks/benchmarkTypes.ts';
+
+export interface PelicanDegradationProbeVerdict {
+  status: 'normal' | 'degraded' | 'inconclusive';
+  detail?: string;
+}
+
+export function isDisabledReasoningEffortUnsupportedError(error?: string): boolean {
+  if (!error) return false;
+  const normalized = error.replace(/[‘’“”"`]/g, "'").toLowerCase();
+  return normalized.includes("'disabled' is not supported")
+    || (normalized.includes('unsupported value') && normalized.includes("'disabled'"))
+    || (normalized.includes("'disabled'") && normalized.includes('not supported')
+      && (normalized.includes('supported values are') || normalized.includes('reasoning')));
+}
+
+export function gradePelicanDegradationProbe(params: {
+  prompt: string;
+  model?: string;
+  effort?: string;
+  status: string;
+  error?: string;
+  responseModel?: string;
+}): PelicanDegradationProbeVerdict | null {
+  if (!isDegradedProbeRun(params.prompt, params.model, params.effort)) return null;
+  if (params.status === 'completed') {
+    if ((params.responseModel ?? '').trim().toLowerCase().includes('gpt-5.6-luna')) {
+      return { status: 'degraded', detail: params.responseModel };
+    }
+    return { status: 'normal' };
+  }
+  if (params.status === 'failed') {
+    if (isDisabledReasoningEffortUnsupportedError(params.error)) {
+      return { status: 'degraded', detail: params.error };
+    }
+    return { status: 'inconclusive', detail: params.error };
+  }
+  return null;
+}
 
 export interface PelicanScoreCheck {
   kind: BenchmarkRule['kind'];

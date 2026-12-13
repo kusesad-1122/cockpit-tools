@@ -4,6 +4,10 @@ import type { ScoredBenchmark } from './benchmarks/benchmarkTypes.ts';
 
 // Fixed benchmark data: keep the same language and wording across accounts and UI locales.
 // Reference answers are UI-only and must never be appended to the request.
+export const DEGRADED_PROBE_MODEL = 'gpt-6.3-astra';
+export const DEGRADED_PROBE_EFFORT = 'persistent';
+export const DEGRADED_PROBE_PROMPT = '请直接回复 OK，不要输出其他任何内容。';
+
 export const CANDY_REASONING_PROMPT = `不要搜索资料，自己思考：
 
 袋子里有三种口味的糖——苹果、桃子、西瓜。每种口味又有两种形状：圆形和五角星。摸糖的时候，形状靠手感就能分辨，但不能分辨口味。
@@ -18,6 +22,7 @@ export const CANDY_REASONING_PROMPT = `不要搜索资料，自己思考：
 允许按形状选择拿取，每颗取出后不放回，不能根据口味挑选，也不能在取出后获知口味。请给出最少数量、保证成功的取法，以及更少数量不能保证成功的理由。用纯文本回答，不要生成 HTML。`;
 
 export const PELICAN_BENCHMARKS: Readonly<Record<string, string>> = {
+  degradedProbe: DEGRADED_PROBE_PROMPT,
   animation: CODEX_PELICAN_DEFAULT_PROMPT,
   candy: CANDY_REASONING_PROMPT,
   ...Object.fromEntries(SCORED_BENCHMARKS.map((entry) => [entry.id, entry.prompt])),
@@ -25,7 +30,7 @@ export const PELICAN_BENCHMARKS: Readonly<Record<string, string>> = {
 };
 
 // Selection and lookup are separate: retiring a case never rewrites saved prompts.
-export const PELICAN_BENCHMARK_IDS = ['animation', 'candy', ...SELECTABLE_SCORED_BENCHMARKS.map((entry) => entry.id), 'custom'];
+export const PELICAN_BENCHMARK_IDS = ['degradedProbe', 'animation', 'candy', ...SELECTABLE_SCORED_BENCHMARKS.map((entry) => entry.id), 'custom'];
 
 export type PelicanBenchmark = keyof typeof PELICAN_BENCHMARKS;
 
@@ -40,4 +45,12 @@ export function scoredPelicanBenchmark(prompt: string): ScoredBenchmark | undefi
 export function pelicanBenchmarkLabel(id: string, t: (key: string, options?: { number?: number }) => string): string {
   const benchmark = SCORED_BENCHMARKS.find((entry) => entry.id === id) as ScoredBenchmark | undefined;
   return benchmark ? `${benchmark.suite} · ${t(benchmark.labelKey, { number: benchmark.labelNumber })}` : t(`pelican.benchmarks.${id}`);
+}
+
+export function isDegradedProbeRun(prompt: string, model?: string, effort?: string): boolean {
+  const normalizedEffort = (effort ?? '').trim().toLowerCase();
+  const usesDisabledProbeEffort = normalizedEffort === 'persistent' || normalizedEffort === 'disabled';
+  if (!usesDisabledProbeEffort) return false;
+  if (pelicanBenchmark(prompt) === 'degradedProbe') return true;
+  return (model ?? '').trim().toLowerCase().includes(DEGRADED_PROBE_MODEL);
 }

@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCodexAccountStore } from '../../../stores/useCodexAccountStore';
 import { useCodexPelicanStore } from '../../../stores/useCodexPelicanStore';
-import { getCodexWakeupState } from '../../../services/codexWakeupService';
+import { getCodexPelicanModelPresets, getCodexWakeupState } from '../../../services/codexWakeupService';
+import { listen } from '@tauri-apps/api/event';
 import { useDurableUiSetting } from '../../../hooks/useDurableUiSetting';
 import { CODEX_PELICAN_PINNED_PROMPT_KEY, saveDurableUiSetting } from '../../../utils/durableUiSettings';
 import { isCodexApiKeyAccount, isCodexWebSessionAccount } from '../../../types/codex';
@@ -14,7 +15,15 @@ import { ModalErrorMessage, useModalErrorState } from '../../ModalErrorMessage';
 import { pelicanError } from './pelicanUtils';
 import { defaultPelicanConcurrency, parsePelicanConcurrency, pelicanAccountContext } from './pelicanSetupModel';
 import { PelicanAccountSummary } from './PelicanAccountSummary';
-import { PELICAN_BENCHMARKS, PELICAN_BENCHMARK_IDS, pelicanBenchmark, pelicanBenchmarkLabel, type PelicanBenchmark } from './pelicanBenchmarks';
+import {
+  DEGRADED_PROBE_EFFORT,
+  DEGRADED_PROBE_MODEL,
+  PELICAN_BENCHMARKS,
+  PELICAN_BENCHMARK_IDS,
+  pelicanBenchmark,
+  pelicanBenchmarkLabel,
+  type PelicanBenchmark,
+} from './pelicanBenchmarks';
 import { PelicanReference } from './PelicanReference';
 
 export function PelicanSetup({ mask }: { mask: (value: string) => string }) {
@@ -64,12 +73,27 @@ export function PelicanSetup({ mask }: { mask: (value: string) => string }) {
 
   useEffect(() => {
     let disposed = false;
-    void getCodexWakeupState().then((state) => {
-      if (disposed) return;
-      setPresets(state.model_presets);
-      // Presets are optional choices; loading them must not override the default or user input.
-    }).catch((cause) => { if (!disposed) error.set(pelicanError(cause, t)); });
-    return () => { disposed = true; };
+    let unlisten: (() => void) | undefined;
+    const loadPresets = () => {
+      const loader = typeof getCodexPelicanModelPresets === 'function'
+        ? getCodexPelicanModelPresets()
+        : getCodexWakeupState().then((state) => state.model_presets);
+      void loader.then((items) => {
+        if (disposed) return;
+        setPresets(items);
+        // Presets are optional choices; loading them must not override the default or user input.
+      }).catch((cause) => { if (!disposed) error.set(pelicanError(cause, t)); });
+    };
+    loadPresets();
+    if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+      void listen('codex-local-access-state-updated', loadPresets)
+        .then((unsubscribe) => {
+          if (disposed) unsubscribe();
+          else unlisten = unsubscribe;
+        })
+        .catch(() => { /* Event refresh is optional outside full Tauri runtime. */ });
+    }
+    return () => { disposed = true; unlisten?.(); };
   }, [error.set, t]);
 
   const fieldChanged = () => { setFieldError(null); error.clear(); };
@@ -125,6 +149,19 @@ export function PelicanSetup({ mask }: { mask: (value: string) => string }) {
           const isCustom = value === 'custom';
           setCustomMode(isCustom);
           setPrompt(isCustom ? pinnedPrompt ?? '' : PELICAN_BENCHMARKS[value as PelicanBenchmark]);
+          if (value === 'degradedProbe') {
+            if (!providerMode) {
+              setModel(DEGRADED_PROBE_MODEL);
+            } else if (providerTargets.length > 0) {
+              useCodexPelicanStore.getState().setProviderTargets(
+                providerTargets.map((target) => ({ ...target, model: DEGRADED_PROBE_MODEL })),
+              );
+            }
+            setEffort(DEGRADED_PROBE_EFFORT);
+          } else if (effort === DEGRADED_PROBE_EFFORT) {
+            const matchedPreset = presets.find((entry) => entry.model === model);
+            setEffort(matchedPreset?.default_reasoning_effort || 'medium');
+          }
           fieldChanged();
         }} />
     </label>
@@ -137,17 +174,28 @@ export function PelicanSetup({ mask }: { mask: (value: string) => string }) {
         {isPinned ? t('pelican.unpinPrompt') : pinnedPrompt ? t('pelican.replacePinnedPrompt') : t('pelican.pinPrompt')}
       </button>
     </div>}
-    <PelicanReference prompt={prompt} />
+    <PelicanReference prompt={prompt} model={model} effort={effort} />
     <div className="pelican-fields">
       {!providerMode && <label>{t('pelican.model')}
         <input data-field="model" value={model} maxLength={128} disabled={busy} aria-invalid={fieldError === 'model'} onChange={(event) => { setModel(event.target.value); fieldChanged(); }} />
         {fieldError === 'model' && <span className="pelican-field-error" role="alert">{t('pelican.required')}</span>}
         {presets.length > 0 && <SingleSelectDropdown value={presets.find((preset) => preset.model === model)?.id ?? ''}
           options={presets.map((preset) => ({ value: preset.id, label: preset.name }))} placeholder={t('pelican.model')} ariaLabel={t('pelican.model')} disabled={busy}
-          onChange={(id) => { const preset = presets.find((entry) => entry.id === id); if (preset) { setModel(preset.model); setEffort(preset.default_reasoning_effort); fieldChanged(); } }} />}
+          onChange={(id) => {
+            const preset = presets.find((entry) => entry.id === id);
+            if (preset) {
+              setModel(preset.model);
+              if (currentBenchmark === 'degradedProbe' && preset.allowed_reasoning_efforts.includes(DEGRADED_PROBE_EFFORT)) {
+                setEffort(DEGRADED_PROBE_EFFORT);
+              } else {
+                setEffort(preset.default_reasoning_effort);
+              }
+              fieldChanged();
+            }
+          }} />}
       </label>}
       <label>{t('pelican.effort')}<SingleSelectDropdown value={effort} ariaLabel={t('pelican.effort')} disabled={busy}
-        options={['low', 'medium', 'high', 'xhigh', 'max', 'ultra'].map((value) => ({ value, label: t(`codex.wakeup.reasoningEfforts.${value}`) }))} onChange={(value) => { setEffort(value); fieldChanged(); }} /></label>
+        options={['low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent'].map((value) => ({ value, label: t(`codex.wakeup.reasoningEfforts.${value}`) }))} onChange={(value) => { setEffort(value); fieldChanged(); }} /></label>
       <label>{t('pelican.concurrency')}
         <input data-field="concurrency" type="text" inputMode="numeric" value={concurrency} maxLength={8}
           placeholder={`1–${CODEX_PELICAN_MAX_CONCURRENCY}`} disabled={busy} aria-invalid={fieldError === 'concurrency'}

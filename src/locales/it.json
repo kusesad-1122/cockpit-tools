@@ -124,7 +124,8 @@
     "benchmarks": {
       "animation": "Animazione pellicano",
       "candy": "Logica caramelle",
-      "custom": "Personalizzato"
+      "custom": "Personalizzato",
+      "degradedProbe": "Verifica degradazione (6.3 Astra · Persistent)"
     },
     "benchmark": "Esercizio",
     "results": "Risultati del test",
@@ -224,7 +225,16 @@
     "providerModelMismatch": "Modello diverso: richiesto {{requested}}, ricevuto {{responded}}.",
     "providerSearch": "Cerca fornitore o nome chiave",
     "providerEmpty": "Nessun fornitore corrispondente",
-    "providerClear": "Azzera selezione"
+    "providerClear": "Azzera selezione",
+    "degradedProbeReference": "Invia una richiesta a gpt-6.3-astra con modalità persistent (trasmessa come reasoning.effort = \"disabled\"). Gli account normali raggiungono il vero 6.3 Astra e rispondono regolarmente; gli account limitati per controllo di rischio vengono instradati al pool gpt-5.6-luna che rifiuta \"disabled\". Errori di piano, quota, autenticazione o rete non vengono considerati degradazione.",
+    "degradedProbe": {
+      "normal": "Non degradato · disabled accettato",
+      "degraded": "Sospetta degradazione · Pool degradato",
+      "inconclusive": "Non determinabile · Errore non legato a disabled",
+      "normalNote": "Il server ha accettato reasoning.effort = \"disabled\" rispondendo normalmente senza deviazione su 5.6 Luna.",
+      "degradedNote": "Il server ha rifiutato il livello \"disabled\", comportamento tipico dell’instradamento verso gpt-5.6-luna.",
+      "inconclusiveNote": "Richiesta fallita per piano, quota, autenticazione o rete. Usa Mostra errore per leggere il messaggio originale."
+    }
   },
   "proxyManagement": {
     "subtitle": "Gestisci proxy condivisi, percorso predefinito e associazioni degli account.",
@@ -4353,7 +4363,8 @@
         "high": "Alto",
         "xhigh": "Molto alto",
         "max": "Massimo",
-        "ultra": "Estremo"
+        "ultra": "Estremo",
+        "persistent": "Persistente"
       },
       "scheduleQuotaResetHint": "L’attività si avvia in base all’ultimo orario registrato di reimpostazione della quota dell’account. L’intervallo di aggiornamento automatico di Codex rimane invariato.",
       "scheduleQuotaResetSummary": "Esegui dopo il reset della quota",

@@ -227,7 +227,7 @@ pub(crate) fn ensure_codex_reserve_fallback(catalog: &mut Value) {
 }
 
 pub(crate) const CODEX_REASONING_EFFORT_ORDER: &[&str] =
-    &["low", "medium", "high", "xhigh", "max", "ultra"];
+    &["low", "medium", "high", "xhigh", "max", "ultra", "persistent"];
 
 pub(crate) fn canonical_reasoning_level_entry(effort: &str) -> Value {
     let catalog = codex_client_model_catalog();
@@ -250,6 +250,7 @@ pub(crate) fn canonical_reasoning_level_entry(effort: &str) -> Value {
         "xhigh" => "Extra high reasoning depth for complex problems",
         "max" => "Maximum reasoning depth for the hardest problems",
         "ultra" => "Extended maximum reasoning depth for multi-agent tasks",
+        "persistent" => "Keep working on long-running tasks",
         _ => effort,
     };
     json!({ "effort": effort, "description": description })
@@ -341,7 +342,7 @@ fn managed_codex_model_ids_from_catalog(catalog: &Value) -> Vec<String> {
         // An older upstream override list may predate the models shipped with this host.
         for model in catalog["models"].as_array().into_iter().flatten() {
             let Some(slug) = model["slug"].as_str() else { continue };
-            if super::codex_model_catalog::GPT_6_2_MODELS.contains(&slug)
+            if super::codex_model_catalog::FRONTIER_6_2_PLUS_MODELS.contains(&slug)
                 && model["visibility"] == "list"
                 && model["use_responses_lite"] == true
                 && !overrides.iter().any(|model| model["slug"].as_str().is_some_and(|id| id.eq_ignore_ascii_case(slug)))
@@ -1036,6 +1037,9 @@ fn display_name_for_model(model_id: &str) -> String {
         "gpt-5.4-mini" => "GPT-5.4 Mini".to_string(),
         "gpt-5.3-codex" => "GPT-5.3 Codex".to_string(),
         "gpt-5.3-codex-spark" => "GPT-5.3 Codex Spark".to_string(),
+        "gpt-6.3-astra" => "GPT-6.3 Astra".to_string(),
+        "gpt-6.2-sol" => "GPT-6.2 Sol".to_string(),
+        "gpt-6.2-astra" => "GPT-6.2 Astra".to_string(),
         "gpt-6.1-sol" => "GPT-6.1 Sol".to_string(),
         "gpt-6.1-terra" => "GPT-6.1 Terra".to_string(),
         "gpt-6-astra" => "GPT-6 Astra".to_string(),

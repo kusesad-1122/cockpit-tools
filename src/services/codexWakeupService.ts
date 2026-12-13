@@ -357,6 +357,11 @@ export async function getCodexWakeupState(): Promise<CodexWakeupState> {
   return fromRawState(await invoke<RawCodexWakeupState>('codex_wakeup_get_state'));
 }
 
+export async function getCodexPelicanModelPresets(): Promise<CodexWakeupModelPreset[]> {
+  const raw = await invoke<RawCodexWakeupModelPreset[]>('codex_pelican_models');
+  return (raw ?? []).map(fromRawModelPreset);
+}
+
 export async function saveCodexWakeupState(
   enabled: boolean,
   tasks: CodexWakeupTask[],

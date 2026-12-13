@@ -129,7 +129,8 @@ function PelicanItem({ batch, item, label }: { batch: CodexPelicanBatch; item: C
       </>}
     </div>}
     {(html || textReply) && <div className="pelican-cell-caption"><span className={`pelican-status pelican-status-${item.status}`}>{t(`pelican.${item.status}`)}</span><span>{elapsed.toFixed(1)}s</span></div>}
-    <PelicanScore prompt={batch.prompt} reply={artifact?.rawReply} status={item.status} />
+    <PelicanScore prompt={batch.prompt} reply={artifact?.rawReply} status={item.status}
+      model={item.provider?.model ?? batch.model} effort={batch.effort} error={item.error} responseModel={item.responseModel} />
     {(tokenLabel || quotaLabel) && <div className="pelican-cell-usage">
       {tokenLabel && <span>{tokenLabel}</span>}
       {quotaLabel && <span>{quotaLabel}</span>}
@@ -148,7 +149,8 @@ function PelicanItem({ batch, item, label }: { batch: CodexPelicanBatch; item: C
       }}>
         <header className="pelican-detail-header"><h3 id={`pelican-detail-${item.id}`}>{label}</h3><button className="btn btn-secondary" autoFocus onClick={closeDetails}>{t('common.close')}</button></header>
         <div className="pelican-detail-body">
-          <PelicanScore prompt={batch.prompt} reply={artifact?.rawReply} status={item.status} />
+          <PelicanScore prompt={batch.prompt} reply={artifact?.rawReply} status={item.status}
+      model={item.provider?.model ?? batch.model} effort={batch.effort} error={item.error} responseModel={item.responseModel} />
           <div className="pelican-actions pelican-detail-actions">
             {source === 'error' && <span className="pelican-detail-error-label">{t('pelican.viewError')}</span>}
             {source !== 'error' && <button className="btn btn-secondary" disabled={busy || !artifact?.rawReply} onClick={() => { error.clear(); setSource('rawReply'); }}>{t('pelican.rawReply')}</button>}
@@ -188,7 +190,7 @@ export function PelicanResults({ batch, mask }: { batch: CodexPelicanBatch; mask
   return <>
     <ModalErrorMessage message={batch.error ? pelicanError(batch.error, t) : undefined} />
     <div className="pelican-table-scroll" tabIndex={0} role="region" aria-label={t('pelican.results')}>
-      <PelicanReference prompt={batch.prompt} />
+      <PelicanReference prompt={batch.prompt} model={batch.model} effort={batch.effort} />
       <div className="pelican-canvas-table" aria-label={t('pelican.results')}>
         {batch.items.map((item) => {
           const account = accountsById.get(item.accountId);

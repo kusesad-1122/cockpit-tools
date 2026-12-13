@@ -124,7 +124,8 @@
     "benchmarks": {
       "animation": "鹈鹕动画",
       "candy": "糖果推理",
-      "custom": "自定义"
+      "custom": "自定义",
+      "degradedProbe": "风控降智检测（6.3 Astra · Persistent）"
     },
     "benchmark": "测试题目",
     "results": "测试结果",
@@ -224,7 +225,16 @@
     "providerModelMismatch": "模型不一致：请求 {{requested}}，返回 {{responded}}。",
     "providerSearch": "搜索供应商或 Key 名称",
     "providerEmpty": "没有匹配的供应商",
-    "providerClear": "清空选择"
+    "providerClear": "清空选择",
+    "degradedProbeReference": "向 gpt-6.3-astra 发起 persistent 思考强度请求（协议层发送 reasoning.effort = \"disabled\"）。正常账号命中真实 6.3 Astra 并正常回复；单账号风控型降智会被路由至不支持 disabled 的 gpt-5.6-luna 降智池并返回参数不支持报错。套餐限制、额度耗尽、鉴权或网络异常不计为降智。",
+    "degradedProbe": {
+      "normal": "未降智 · 已通过 disabled 校验",
+      "degraded": "疑似风控降智 · 命中降智池",
+      "inconclusive": "无法判定 · 非 disabled 参数错误",
+      "normalNote": "模型接受了 reasoning.effort = \"disabled\" 并正常返回回复，未路由至 5.6 Luna 降智池。",
+      "degradedNote": "上游拒绝了 disabled 思考强度，符合单账号风控路由至 gpt-5.6-luna 降智池的特征。",
+      "inconclusiveNote": "请求因套餐权限、配额、鉴权或网络等其他原因失败，请点击「查看错误」核对原始信息。"
+    }
   },
   "proxyManagement": {
     "subtitle": "管理共用的代理资源、默认出口和账号绑定。",
@@ -5322,7 +5332,8 @@
         "high": "高",
         "xhigh": "超高",
         "max": "最大",
-        "ultra": "极致"
+        "ultra": "极致",
+        "persistent": "持续"
       }
     },
     "sessionManager": {

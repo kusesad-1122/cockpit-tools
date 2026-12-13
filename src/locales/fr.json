@@ -124,7 +124,8 @@
     "benchmarks": {
       "animation": "Animation pélican",
       "candy": "Logique des bonbons",
-      "custom": "Personnalisé"
+      "custom": "Personnalisé",
+      "degradedProbe": "Détection de bridage (6.3 Astra · Persistent)"
     },
     "benchmark": "Épreuve",
     "results": "Résultats du test",
@@ -224,7 +225,16 @@
     "providerModelMismatch": "Modèle différent : demandé {{requested}}, reçu {{responded}}.",
     "providerSearch": "Rechercher un fournisseur ou une clé",
     "providerEmpty": "Aucun fournisseur correspondant",
-    "providerClear": "Effacer la sélection"
+    "providerClear": "Effacer la sélection",
+    "degradedProbeReference": "Envoie une requête à gpt-6.3-astra avec l’intensité persistent (transmise sous reasoning.effort = \"disabled\"). Un compte normal atteint le vrai 6.3 Astra et répond normalement ; un compte bridé par contrôle de risque est routé vers un pool gpt-5.6-luna qui rejette « disabled ». Les erreurs d’offre, de quota, d’authentification ou de réseau ne sont pas comptées comme un bridage.",
+    "degradedProbe": {
+      "normal": "Non bridé · disabled accepté",
+      "degraded": "Bridage suspecté · Routé vers le pool dégradé",
+      "inconclusive": "Indéterminé · Autre erreur de requête",
+      "normalNote": "L’amont a accepté reasoning.effort = \"disabled\" et répondu normalement sans basculer sur 5.6 Luna.",
+      "degradedNote": "L’amont a rejeté l’intensité « disabled », signature typique d’un routage vers le pool dégradé gpt-5.6-luna.",
+      "inconclusiveNote": "Échec lié au forfait, au quota, à l’authentification ou au réseau. Consultez le message brut via Voir l’erreur."
+    }
   },
   "proxyManagement": {
     "subtitle": "Gérez les proxys partagés, la route par défaut et les liaisons de comptes.",
@@ -4353,7 +4363,8 @@
         "high": "Élevé",
         "xhigh": "Très élevé",
         "max": "Maximal",
-        "ultra": "Extrême"
+        "ultra": "Extrême",
+        "persistent": "Persistant"
       },
       "scheduleQuotaResetHint": "La tâche se déclenche selon la dernière heure de réinitialisation du quota enregistrée pour le compte. L’intervalle d’actualisation automatique de Codex reste inchangé.",
       "scheduleQuotaResetSummary": "Exécuter après réinitialisation du quota",

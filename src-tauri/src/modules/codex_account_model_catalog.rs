@@ -866,6 +866,9 @@ fn model_catalog_display_name(model_id: &str, fallback: &str) -> String {
         "gpt-5.6-sol" => "GPT-5.6 Sol".to_string(),
         "gpt-5.6-terra" => "GPT-5.6 Terra".to_string(),
         "gpt-5.6-luna" => "GPT-5.6 Luna".to_string(),
+        "gpt-6.3-astra" => "GPT-6.3 Astra".to_string(),
+        "gpt-6.2-sol" => "GPT-6.2 Sol".to_string(),
+        "gpt-6.2-astra" => "GPT-6.2 Astra".to_string(),
         GPT_6_1_SOL_MODEL_ID => "GPT-6.1 Sol".to_string(),
         GPT_6_1_TERRA_MODEL_ID => "GPT-6.1 Terra".to_string(),
         GPT_6_ASTRA_MODEL_ID => "GPT-6 Astra".to_string(),
@@ -886,6 +889,9 @@ fn is_previous_gpt_6_2_default_catalog(ids: impl Iterator<Item = String>) -> boo
     let mut ids = ids.collect::<HashSet<_>>();
     ids.remove("gpt-reserve");
     ids.remove(GPT_6_1_TERRA_MODEL_ID);
+    for frontier in crate::modules::codex_model_catalog::FRONTIER_6_2_PLUS_MODELS {
+        ids.remove(frontier);
+    }
     ids == SHIPPED_VISIBLE_CODEX_MODEL_IDS
         .iter()
         .filter(|id| ![GPT_6_1_TERRA_MODEL_ID, "gpt-reserve"].contains(id))
@@ -3361,13 +3367,20 @@ fn rebuild_managed_catalog_from_existing(catalog_path: &Path) -> Result<(), Stri
     let customized = catalog_path.parent().is_some_and(has_saved_experimental_model_definitions);
     if !customized && catalog_path.parent().is_some_and(experimental_model_policy_enabled)
         && is_previous_gpt_6_2_default_catalog(model_ids.iter().map(|id| id.to_ascii_lowercase())) {
-        model_ids.splice(0..0, crate::modules::codex_model_catalog::GPT_6_2_MODELS.map(str::to_string));
+        let missing_frontier: Vec<String> = crate::modules::codex_model_catalog::FRONTIER_6_2_PLUS_MODELS
+            .into_iter()
+            .filter(|frontier| !model_ids.iter().any(|existing| existing.eq_ignore_ascii_case(frontier)))
+            .map(str::to_string)
+            .collect();
+        if !missing_frontier.is_empty() {
+            model_ids.splice(0..0, missing_frontier);
+        }
     }
     let previous_ids = SHIPPED_VISIBLE_CODEX_MODEL_IDS.iter()
         .filter(|id| ![GPT_6_1_TERRA_MODEL_ID, "gpt-reserve"].contains(id))
         .map(|id| id.to_string()).collect::<HashSet<_>>();
     let existing_ids = model_ids.iter().map(|id| id.to_ascii_lowercase())
-        .filter(|id| id != "gpt-reserve" && !crate::modules::codex_model_catalog::GPT_6_2_MODELS.contains(&id.as_str()))
+        .filter(|id| id != "gpt-reserve" && !crate::modules::codex_model_catalog::FRONTIER_6_2_PLUS_MODELS.contains(&id.as_str()))
         .collect::<HashSet<_>>();
     if existing_ids == previous_ids && configured.iter().any(|model| model.model_id == GPT_6_1_TERRA_MODEL_ID) {
         let insert_at = model_ids.iter().position(|id| id.eq_ignore_ascii_case(GPT_6_ASTRA_MODEL_ID))

@@ -39,6 +39,8 @@ const RETIRE_GPT_5_5_WAKEUP_MODEL_MIGRATION_ID: &str = "retire-gpt-5-5-wakeup-mo
 const GPT_6_1_SOL_MODEL_PRESET_MIGRATION_ID: &str = "add-gpt-6-1-sol-model-preset";
 const GPT_6_1_TERRA_MODEL_PRESET_MIGRATION_ID: &str = "add-gpt-6-1-terra-model-preset";
 const GPT_6_2_MODEL_PRESETS_MIGRATION_ID: &str = "add-gpt-6-2-model-presets";
+const FRONTIER_6_3_MODEL_PRESETS_MIGRATION_ID: &str = "prioritize-gpt-6-3-and-6-2-model-presets";
+const CATALOG_PRESET_MIGRATION_PREFIX: &str = "catalog-preset:";
 const GPT_6_ASTRA_MODEL_PRESET_MIGRATION_ID: &str = "add-gpt-6-astra-model-preset";
 const GPT_6_SOL_LUNA_MODEL_PRESETS_MIGRATION_ID: &str = "add-gpt-6-sol-luna-model-presets";
 const PREFIX_BUILTIN_MODEL_PRESET_NAMES_MIGRATION_ID: &str = "prefix-builtin-model-preset-names";
@@ -506,7 +508,9 @@ fn supported_reasoning_efforts() -> &'static [&'static str] {
 
 fn normalize_reasoning_effort(value: &str) -> Option<String> {
     let normalized = value.trim().to_ascii_lowercase();
-    if supported_reasoning_efforts().contains(&normalized.as_str()) || normalized == "ultra" {
+    if supported_reasoning_efforts().contains(&normalized.as_str())
+        || matches!(normalized.as_str(), "ultra" | "persistent")
+    {
         Some(normalized)
     } else {
         None
@@ -530,23 +534,44 @@ pub fn wakeup_runtime_status() -> CodexCliStatus {
 }
 
 fn default_reasoning_efforts_for_model(model: &str) -> Vec<String> {
-    if model.trim().eq_ignore_ascii_case("gpt-5.1-codex-mini") {
+    let trimmed = model.trim();
+    if let Some(entry) = crate::modules::codex_model_catalog::catalog_preset_metadata()
+        .into_iter()
+        .find(|item| item.id.eq_ignore_ascii_case(trimmed))
+    {
+        let mut efforts: Vec<String> = entry
+            .reasoning_efforts
+            .iter()
+            .filter_map(|effort| normalize_reasoning_effort(effort))
+            .collect();
+        efforts.dedup();
+        if !efforts.is_empty() {
+            return efforts;
+        }
+    }
+    if trimmed.eq_ignore_ascii_case("gpt-5.1-codex-mini") {
         vec![
             REASONING_EFFORT_MEDIUM.to_string(),
             REASONING_EFFORT_HIGH.to_string(),
         ]
-    } else if model.trim().eq_ignore_ascii_case("gpt-6.1-sol")
-        || model.trim().eq_ignore_ascii_case("gpt-6.1-terra")
-        || crate::modules::codex_model_catalog::GPT_6_2_MODELS.iter()
-            .any(|id| model.trim().eq_ignore_ascii_case(id))
+    } else if trimmed.eq_ignore_ascii_case(crate::modules::codex_model_catalog::GPT_6_3_ASTRA_MODEL_ID) {
+        vec!["low", "medium", "high", "xhigh", "max", "ultra", "persistent"]
+            .into_iter()
+            .map(str::to_string)
+            .collect()
+    } else if trimmed.eq_ignore_ascii_case("gpt-6.1-sol")
+        || trimmed.eq_ignore_ascii_case("gpt-6.1-terra")
+        || crate::modules::codex_model_catalog::GPT_6_2_MODELS
+            .iter()
+            .any(|id| trimmed.eq_ignore_ascii_case(id))
     {
         vec!["low", "medium", "high", "xhigh", "max", "ultra"]
             .into_iter()
             .map(str::to_string)
             .collect()
-    } else if model.trim().starts_with("gpt-6-")
-        || model.trim().eq_ignore_ascii_case("gpt-6-astra")
-        || model.trim().starts_with("gpt-5.6-")
+    } else if trimmed.starts_with("gpt-6-")
+        || trimmed.eq_ignore_ascii_case("gpt-6-astra")
+        || trimmed.starts_with("gpt-5.6-")
     {
         supported_reasoning_efforts()
             .iter()
@@ -560,18 +585,93 @@ fn default_reasoning_efforts_for_model(model: &str) -> Vec<String> {
     }
 }
 
+pub(crate) fn format_preset_display_name(model_id: &str, raw_name: &str) -> String {
+    match model_id.trim().to_ascii_lowercase().as_str() {
+        "gpt-6.3-astra" => return "GPT-6.3 Astra".to_string(),
+        "gpt-6.2-sol" => return "GPT-6.2 Sol".to_string(),
+        "gpt-6.2-astra" => return "GPT-6.2 Astra".to_string(),
+        "gpt-6.1-sol" => return "GPT-6.1 Sol".to_string(),
+        "gpt-6.1-terra" => return "GPT-6.1 Terra".to_string(),
+        "gpt-6-astra" => return "GPT-6 Astra".to_string(),
+        "gpt-6-sol" => return "GPT-6 Sol".to_string(),
+        "gpt-6-luna" => return "GPT-6 Luna".to_string(),
+        "gpt-5.6-sol" => return "GPT-5.6 Sol".to_string(),
+        "gpt-5.6-terra" => return "GPT-5.6 Terra".to_string(),
+        "gpt-5.6-luna" => return "GPT-5.6 Luna".to_string(),
+        _ => {}
+    }
+    let trimmed = raw_name.trim();
+    if let Some(rest) = trimmed
+        .strip_prefix("GPT-")
+        .or_else(|| trimmed.strip_prefix("gpt-"))
+    {
+        return format!("GPT-{}", rest.replace('-', " "));
+    }
+    if trimmed.is_empty() {
+        model_id.trim().to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn preset_id_for_model(model_id: &str) -> String {
+    let slug: String = model_id
+        .trim()
+        .to_ascii_lowercase()
+        .chars()
+        .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' })
+        .collect();
+    format!("preset-{}", slug.trim_matches('-'))
+}
+
+fn build_preset_from_catalog_entry(
+    entry: &crate::modules::codex_model_catalog::CatalogPresetMetadata,
+) -> CodexWakeupModelPreset {
+    let mut allowed_reasoning_efforts: Vec<String> = entry
+        .reasoning_efforts
+        .iter()
+        .filter_map(|effort| normalize_reasoning_effort(effort))
+        .collect();
+    allowed_reasoning_efforts.dedup();
+    if allowed_reasoning_efforts.is_empty() {
+        allowed_reasoning_efforts = default_reasoning_efforts_for_model(&entry.id);
+    }
+    let default_reasoning_effort = if allowed_reasoning_efforts
+        .iter()
+        .any(|item| item == REASONING_EFFORT_MEDIUM)
+    {
+        REASONING_EFFORT_MEDIUM.to_string()
+    } else {
+        entry
+            .default_reasoning_effort
+            .as_deref()
+            .and_then(normalize_reasoning_effort)
+            .filter(|item| allowed_reasoning_efforts.contains(item))
+            .or_else(|| allowed_reasoning_efforts.first().cloned())
+            .unwrap_or_else(|| REASONING_EFFORT_MEDIUM.to_string())
+    };
+    CodexWakeupModelPreset {
+        id: preset_id_for_model(&entry.id),
+        name: format_preset_display_name(&entry.id, &entry.display_name),
+        model: entry.id.clone(),
+        allowed_reasoning_efforts,
+        default_reasoning_effort,
+    }
+}
+
 fn default_model_presets() -> Vec<CodexWakeupModelPreset> {
     let items = [
+        ("preset-gpt-6-3-astra", "GPT-6.3 Astra", "gpt-6.3-astra"),
+        ("preset-gpt-6-2-sol", "GPT-6.2 Sol", "gpt-6.2-sol"),
+        ("preset-gpt-6-2-astra", "GPT-6.2 Astra", "gpt-6.2-astra"),
         ("preset-gpt-6-1-sol", "GPT-6.1 Sol", "gpt-6.1-sol"),
-        ("preset-gpt-6-astra", "GPT-6 Astra", "gpt-6-astra"),
         ("preset-gpt-6-1-terra", "GPT-6.1 Terra", "gpt-6.1-terra"),
+        ("preset-gpt-6-astra", "GPT-6 Astra", "gpt-6-astra"),
         ("preset-gpt-6-sol", "GPT-6 Sol", "gpt-6-sol"),
         ("preset-gpt-6-luna", "GPT-6 Luna", "gpt-6-luna"),
         ("preset-gpt-5-6-sol", "GPT-5.6 Sol", "gpt-5.6-sol"),
         ("preset-gpt-5-6-terra", "GPT-5.6 Terra", "gpt-5.6-terra"),
         ("preset-gpt-5-6-luna", "GPT-5.6 Luna", "gpt-5.6-luna"),
-        ("preset-gpt-6-2-sol", "GPT-6.2 Sol", "gpt-6.2-sol"),
-        ("preset-gpt-6-2-astra", "GPT-6.2 Astra", "gpt-6.2-astra"),
     ];
 
     items
@@ -806,8 +906,8 @@ fn prune_legacy_model_presets(state: &mut CodexWakeupState) -> bool {
     true
 }
 
-/// 解析 `gpt-<major>.<minor>` 形式的主次版本号，用于判断模型是否早于 5.5。
-fn wakeup_model_version(model: &str) -> Option<(u32, u32)> {
+/// 解析 `gpt-<major>.<minor>` 形式的主次版本号，用于判断模型是否早于 5.5 或排序新世代模型。
+pub(crate) fn codex_model_version(model: &str) -> Option<(u32, u32)> {
     let normalized = model.trim().to_ascii_lowercase();
     let rest = normalized.strip_prefix("gpt-")?;
     let head = rest
@@ -820,6 +920,10 @@ fn wakeup_model_version(model: &str) -> Option<(u32, u32)> {
         .and_then(|item| item.parse::<u32>().ok())
         .unwrap_or(0);
     Some((major, minor))
+}
+
+fn wakeup_model_version(model: &str) -> Option<(u32, u32)> {
+    codex_model_version(model)
 }
 
 /// 通用判定：`gpt-<major>.<minor>` 早于 5.5 的模型（含 `gpt-5-codex` 这类不带次版本号的写法）。
@@ -930,8 +1034,12 @@ fn ensure_gpt_6_1_sol_model_preset(state: &mut CodexWakeupState) -> bool {
     let defaults = default_model_presets();
     let unchanged = defaults
         .iter()
-        .filter(|preset| preset.model != "gpt-6.1-sol" && preset.model != "gpt-6.1-terra"
-            && !crate::modules::codex_model_catalog::GPT_6_2_MODELS.contains(&preset.model.as_str()))
+        .filter(|preset| {
+            preset.model != "gpt-6.1-sol"
+                && preset.model != "gpt-6.1-terra"
+                && !crate::modules::codex_model_catalog::FRONTIER_6_2_PLUS_MODELS
+                    .contains(&preset.model.as_str())
+        })
         .all(|preset| {
             state
                 .model_presets
@@ -944,7 +1052,12 @@ fn ensure_gpt_6_1_sol_model_preset(state: &mut CodexWakeupState) -> bool {
             .iter()
             .any(|preset| preset.model == "gpt-6.1-sol")
     {
-        state.model_presets.insert(0, defaults[0].clone());
+        if let Some(sol_6_1) = defaults
+            .into_iter()
+            .find(|preset| preset.model == "gpt-6.1-sol")
+        {
+            state.model_presets.insert(0, sol_6_1);
+        }
     }
     true
 }
@@ -969,6 +1082,173 @@ fn ensure_gpt_6_1_terra_model_preset(state: &mut CodexWakeupState) -> bool {
     true
 }
 
+fn ensure_frontier_6_3_model_presets(state: &mut CodexWakeupState) -> bool {
+    if state
+        .model_preset_migrations
+        .iter()
+        .any(|id| id == FRONTIER_6_3_MODEL_PRESETS_MIGRATION_ID)
+    {
+        return false;
+    }
+    state
+        .model_preset_migrations
+        .push(FRONTIER_6_3_MODEL_PRESETS_MIGRATION_ID.into());
+    let defaults = default_model_presets();
+    let mut insert_at = 0usize;
+    for model_id in crate::modules::codex_model_catalog::FRONTIER_6_2_PLUS_MODELS {
+        if let Some(index) = state
+            .model_presets
+            .iter()
+            .position(|preset| preset.model.trim().eq_ignore_ascii_case(model_id))
+        {
+            if model_id == crate::modules::codex_model_catalog::GPT_6_3_ASTRA_MODEL_ID
+                && !state.model_presets[index]
+                    .allowed_reasoning_efforts
+                    .iter()
+                    .any(|effort| effort == "persistent")
+            {
+                state.model_presets[index]
+                    .allowed_reasoning_efforts
+                    .push("persistent".to_string());
+            }
+            if index != insert_at {
+                let preset = state.model_presets.remove(index);
+                let target = insert_at.min(state.model_presets.len());
+                state.model_presets.insert(target, preset);
+            }
+            insert_at = (insert_at + 1).min(state.model_presets.len());
+        } else if let Some(preset) = defaults
+            .iter()
+            .find(|preset| preset.model.eq_ignore_ascii_case(model_id))
+            .cloned()
+        {
+            let target = insert_at.min(state.model_presets.len());
+            state.model_presets.insert(target, preset);
+            insert_at = target + 1;
+        }
+    }
+    true
+}
+
+fn sync_catalog_model_presets(
+    state: &mut CodexWakeupState,
+    catalog_entries: &[crate::modules::codex_model_catalog::CatalogPresetMetadata],
+) -> bool {
+    let mut changed = false;
+    for (rank, entry) in catalog_entries.iter().enumerate() {
+        let model_key = entry.id.trim().to_ascii_lowercase();
+        if model_key.is_empty() {
+            continue;
+        }
+        let marker = format!("{CATALOG_PRESET_MIGRATION_PREFIX}{model_key}");
+        let seen_marker = state
+            .model_preset_migrations
+            .iter()
+            .any(|item| item == &marker);
+        let existing_index = state
+            .model_presets
+            .iter()
+            .position(|preset| preset.model.trim().eq_ignore_ascii_case(&model_key));
+        if let Some(index) = existing_index {
+            // Ensure newly advertised reasoning modes (such as `persistent`) are unlocked on
+            // matching built-in presets without overwriting user-renamed titles.
+            for effort in &entry.reasoning_efforts {
+                if let Some(normalized) = normalize_reasoning_effort(effort) {
+                    if !state.model_presets[index]
+                        .allowed_reasoning_efforts
+                        .contains(&normalized)
+                    {
+                        state.model_presets[index]
+                            .allowed_reasoning_efforts
+                            .push(normalized);
+                        changed = true;
+                    }
+                }
+            }
+            if !seen_marker {
+                state.model_preset_migrations.push(marker);
+                changed = true;
+            }
+            continue;
+        }
+        if seen_marker {
+            // User previously saw and removed this preset; respect their choice in Wakeup.
+            continue;
+        }
+        let mut preset = build_preset_from_catalog_entry(entry);
+        if state
+            .model_presets
+            .iter()
+            .any(|existing| existing.id.eq_ignore_ascii_case(&preset.id))
+        {
+            preset.id = format!("{}-catalog", preset.id);
+        }
+        let insert_at = rank.min(state.model_presets.len());
+        state.model_presets.insert(insert_at, preset);
+        state.model_preset_migrations.push(marker);
+        changed = true;
+    }
+    changed
+}
+
+pub(crate) fn merge_pelican_model_presets(
+    catalog_entries: &[crate::modules::codex_model_catalog::CatalogPresetMetadata],
+    saved_presets: &[CodexWakeupModelPreset],
+) -> Vec<CodexWakeupModelPreset> {
+    let mut merged = Vec::new();
+    let mut seen_models = HashSet::new();
+    let mut seen_ids = HashSet::new();
+    for entry in catalog_entries {
+        let key = entry.id.trim().to_ascii_lowercase();
+        if key.is_empty() || !seen_models.insert(key.clone()) {
+            continue;
+        }
+        if let Some(saved) = saved_presets
+            .iter()
+            .find(|preset| preset.model.trim().eq_ignore_ascii_case(&key))
+        {
+            let mut preset = saved.clone();
+            for effort in &entry.reasoning_efforts {
+                if let Some(normalized) = normalize_reasoning_effort(effort) {
+                    if !preset.allowed_reasoning_efforts.contains(&normalized) {
+                        preset.allowed_reasoning_efforts.push(normalized);
+                    }
+                }
+            }
+            seen_ids.insert(preset.id.to_ascii_lowercase());
+            merged.push(preset);
+        } else {
+            let mut preset = build_preset_from_catalog_entry(entry);
+            if !seen_ids.insert(preset.id.to_ascii_lowercase()) {
+                preset.id = format!("{}-catalog", preset.id);
+                seen_ids.insert(preset.id.to_ascii_lowercase());
+            }
+            merged.push(preset);
+        }
+    }
+    for saved in saved_presets {
+        let key = saved.model.trim().to_ascii_lowercase();
+        if key.is_empty() || !seen_models.insert(key) {
+            continue;
+        }
+        let mut preset = saved.clone();
+        if !seen_ids.insert(preset.id.to_ascii_lowercase()) {
+            preset.id = format!("{}-custom", preset.id);
+            seen_ids.insert(preset.id.to_ascii_lowercase());
+        }
+        merged.push(preset);
+    }
+    merged
+}
+
+pub fn load_pelican_model_presets() -> Vec<CodexWakeupModelPreset> {
+    let catalog = crate::modules::codex_model_catalog::catalog_preset_metadata();
+    let saved = load_state()
+        .map(|state| state.model_presets)
+        .unwrap_or_else(|_| default_model_presets());
+    merge_pelican_model_presets(&catalog, &saved)
+}
+
 fn apply_model_preset_migrations(state: &mut CodexWakeupState) -> bool {
     let mut changed = false;
     changed |= prune_legacy_model_presets(state);
@@ -990,7 +1270,10 @@ fn apply_model_preset_migrations(state: &mut CodexWakeupState) -> bool {
         state.model_preset_migrations.push(GPT_6_2_MODEL_PRESETS_MIGRATION_ID.into());
         changed = true;
     }
+    changed |= ensure_frontier_6_3_model_presets(state);
     changed |= prefix_builtin_model_preset_names(state);
+    let catalog_entries = crate::modules::codex_model_catalog::catalog_preset_metadata();
+    changed |= sync_catalog_model_presets(state, &catalog_entries);
     state.model_preset_migrations.sort();
     state.model_preset_migrations.dedup();
     changed
@@ -3368,4 +3651,109 @@ pub fn get_task(task_id: &str) -> Result<Option<CodexWakeupTask>, String> {
         .tasks
         .into_iter()
         .find(|item| item.id == task_id))
+}
+
+#[cfg(test)]
+mod preset_migration_tests {
+    use super::*;
+    use crate::modules::codex_model_catalog::CatalogPresetMetadata;
+
+    #[test]
+    fn migrates_v1_5_10_presets_to_promote_6_3_astra_and_6_2_to_top_with_persistent_effort() {
+        let legacy_models = [
+            ("preset-gpt-6-1-sol", "GPT-6.1 Sol", "gpt-6.1-sol"),
+            ("preset-gpt-6-astra", "GPT-6 Astra", "gpt-6-astra"),
+            ("preset-gpt-6-1-terra", "GPT-6.1 Terra", "gpt-6.1-terra"),
+            ("preset-gpt-6-sol", "GPT-6 Sol", "gpt-6-sol"),
+            ("preset-gpt-6-luna", "GPT-6 Luna", "gpt-6-luna"),
+            ("preset-gpt-5-6-sol", "GPT-5.6 Sol", "gpt-5.6-sol"),
+            ("preset-gpt-5-6-terra", "GPT-5.6 Terra", "gpt-5.6-terra"),
+            ("preset-gpt-5-6-luna", "GPT-5.6 Luna", "gpt-5.6-luna"),
+            ("preset-gpt-6-2-sol", "GPT-6.2 Sol", "gpt-6.2-sol"),
+            ("preset-gpt-6-2-astra", "GPT-6.2 Astra", "gpt-6.2-astra"),
+        ];
+        let mut state = CodexWakeupState {
+            enabled: false,
+            tasks: Vec::new(),
+            model_presets: legacy_models
+                .into_iter()
+                .map(|(id, name, model)| CodexWakeupModelPreset {
+                    id: id.into(),
+                    name: name.into(),
+                    model: model.into(),
+                    allowed_reasoning_efforts: vec![
+                        "low".into(),
+                        "medium".into(),
+                        "high".into(),
+                        "xhigh".into(),
+                        "max".into(),
+                    ],
+                    default_reasoning_effort: "medium".into(),
+                })
+                .collect(),
+            model_preset_migrations: vec![
+                GPT_5_5_MODEL_PRESET_MIGRATION_ID.into(),
+                GPT_5_6_MODEL_PRESETS_MIGRATION_ID.into(),
+                GPT_6_1_SOL_MODEL_PRESET_MIGRATION_ID.into(),
+                GPT_6_1_TERRA_MODEL_PRESET_MIGRATION_ID.into(),
+                GPT_6_2_MODEL_PRESETS_MIGRATION_ID.into(),
+                GPT_6_ASTRA_MODEL_PRESET_MIGRATION_ID.into(),
+                GPT_6_SOL_LUNA_MODEL_PRESETS_MIGRATION_ID.into(),
+                PREFIX_BUILTIN_MODEL_PRESET_NAMES_MIGRATION_ID.into(),
+                PRUNE_LEGACY_MODEL_PRESETS_MIGRATION_ID.into(),
+                PRUNE_PRE_5_5_MODEL_PRESETS_MIGRATION_ID.into(),
+                RETIRE_GPT_5_5_WAKEUP_MODEL_MIGRATION_ID.into(),
+            ],
+        };
+
+        assert!(apply_model_preset_migrations(&mut state));
+        let ordered_models: Vec<&str> = state
+            .model_presets
+            .iter()
+            .map(|preset| preset.model.as_str())
+            .collect();
+        assert_eq!(
+            &ordered_models[..4],
+            &["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-sol"]
+        );
+        let astra_63 = &state.model_presets[0];
+        assert_eq!(astra_63.name, "GPT-6.3 Astra");
+        assert!(astra_63
+            .allowed_reasoning_efforts
+            .iter()
+            .any(|effort| effort == "persistent"));
+    }
+
+    #[test]
+    fn merge_pelican_model_presets_surfaces_new_catalog_models_and_retains_custom_presets() {
+        let catalog = vec![
+            CatalogPresetMetadata {
+                id: "gpt-6.4-astra".into(),
+                display_name: "GPT-6.4-Astra".into(),
+                reasoning_efforts: vec!["low".into(), "medium".into(), "persistent".into()],
+                default_reasoning_effort: Some("medium".into()),
+            },
+            CatalogPresetMetadata {
+                id: "gpt-6.3-astra".into(),
+                display_name: "GPT-6.3-Astra".into(),
+                reasoning_efforts: vec!["low".into(), "medium".into(), "persistent".into()],
+                default_reasoning_effort: Some("medium".into()),
+            },
+        ];
+        let saved = vec![CodexWakeupModelPreset {
+            id: "custom-1".into(),
+            name: "My Custom Preset".into(),
+            model: "my-custom-gpt".into(),
+            allowed_reasoning_efforts: vec!["medium".into()],
+            default_reasoning_effort: "medium".into(),
+        }];
+        let merged = merge_pelican_model_presets(&catalog, &saved);
+        assert_eq!(merged[0].model, "gpt-6.4-astra");
+        assert_eq!(merged[0].name, "GPT-6.4 Astra");
+        assert!(merged[0]
+            .allowed_reasoning_efforts
+            .contains(&"persistent".to_string()));
+        assert_eq!(merged[1].model, "gpt-6.3-astra");
+        assert_eq!(merged[2].model, "my-custom-gpt");
+    }
 }

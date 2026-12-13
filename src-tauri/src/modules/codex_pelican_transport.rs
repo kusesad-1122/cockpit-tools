@@ -308,6 +308,25 @@ async fn pelican_read_error_body(mut response: reqwest::Response) -> Result<Stri
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
+pub(crate) fn pelican_wire_reasoning_effort(effort: &str) -> &str {
+    let trimmed = effort.trim();
+    // Keep "persistent" in local settings; the Responses API uses "disabled" on the wire.
+    if trimmed.eq_ignore_ascii_case("persistent") || trimmed.eq_ignore_ascii_case("disabled") {
+        "disabled"
+    } else {
+        trimmed
+    }
+}
+
+pub(crate) fn pelican_reasoning_payload(effort: &str) -> Value {
+    let wire_effort = pelican_wire_reasoning_effort(effort);
+    if wire_effort.eq_ignore_ascii_case("disabled") || wire_effort.eq_ignore_ascii_case("none") {
+        json!({ "effort": wire_effort })
+    } else {
+        json!({ "effort": wire_effort, "summary": "auto" })
+    }
+}
+
 /// One independent benchmark run; final transport inserts the account's shared
 /// installation profile after selecting its current credentials.
 fn build_pelican_request(
@@ -320,7 +339,7 @@ fn build_pelican_request(
         "model": model,
         "input": [{"type":"message", "role":"user", "content":[{"type":"input_text", "text":prompt}]}],
         "instructions": PELICAN_DELIVERY_INSTRUCTIONS,
-        "reasoning": {"effort":effort, "summary":"auto"},
+        "reasoning": pelican_reasoning_payload(effort),
         "store":false, "stream":true,
     }))
 }
@@ -569,4 +588,138 @@ async fn pelican_consume_response(
     let mut output = decoder.finish(on_delta)?;
     output.quota = quota;
     Ok(output)
+}
+
+#[cfg(test)]
+mod pelican_degradation_probe_tests {
+    use super::*;
+    use axum::{
+        body::Bytes,
+        extract::State,
+        http::{header::CONTENT_TYPE, StatusCode},
+        response::IntoResponse,
+        routing::post,
+        Router,
+    };
+    use std::sync::Mutex as StdMutex;
+
+    #[test]
+    fn maps_persistent_effort_to_disabled_without_reasoning_summary() {
+        assert_eq!(pelican_wire_reasoning_effort("persistent"), "disabled");
+        assert_eq!(pelican_wire_reasoning_effort("Persistent"), "disabled");
+        assert_eq!(pelican_wire_reasoning_effort("disabled"), "disabled");
+        assert_eq!(pelican_wire_reasoning_effort("medium"), "medium");
+        assert_eq!(
+            pelican_reasoning_payload("persistent"),
+            json!({ "effort": "disabled" })
+        );
+        assert_eq!(
+            pelican_reasoning_payload("medium"),
+            json!({ "effort": "medium", "summary": "auto" })
+        );
+
+        let (bytes, _) =
+            build_pelican_request("gpt-6.3-astra", "persistent", "Reply OK", "acc-1").unwrap();
+        let payload: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(payload["model"], "gpt-6.3-astra");
+        assert_eq!(payload["reasoning"], json!({ "effort": "disabled" }));
+    }
+
+    #[tokio::test]
+    async fn provider_gateway_pelican_probe_sends_disabled_effort_and_distinguishes_normal_vs_degraded() {
+        #[derive(Clone)]
+        struct MockUpstreamState {
+            degraded: bool,
+            seen_bodies: Arc<StdMutex<Vec<Value>>>,
+        }
+
+        async fn handle_responses(
+            State(state): State<MockUpstreamState>,
+            body: Bytes,
+        ) -> impl IntoResponse {
+            let parsed: Value = serde_json::from_slice(&body).expect("valid JSON request");
+            state.seen_bodies.lock().unwrap().push(parsed);
+            if state.degraded {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    [(CONTENT_TYPE, "application/json")],
+                    serde_json::to_string(&json!({
+                        "error": {
+                            "message": "Unsupported value: 'disabled' is not supported with the 'gpt-6.3-astra' model. Supported values are: 'none', 'low', 'medium', 'high', 'xhigh', and 'max'.",
+                            "type": "invalid_request_error",
+                            "param": "reasoning.effort",
+                            "code": "unsupported_value"
+                        }
+                    }))
+                    .unwrap(),
+                );
+            }
+            let sse = concat!(
+                "event: response.created\n",
+                "data: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_ok\",\"status\":\"in_progress\",\"model\":\"gpt-6.3-astra\",\"reasoning\":{\"effort\":\"disabled\"},\"output\":[]}}\n\n",
+                "event: response.output_text.delta\n",
+                "data: {\"type\":\"response.output_text.delta\",\"delta\":\"OK\"}\n\n",
+                "event: response.completed\n",
+                "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_ok\",\"status\":\"completed\",\"model\":\"gpt-6.3-astra\",\"output\":[{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"OK\"}]}],\"usage\":{\"input_tokens\":12,\"output_tokens\":2,\"total_tokens\":14}}}\n\n"
+            );
+            (
+                StatusCode::OK,
+                [(CONTENT_TYPE, "text/event-stream")],
+                sse.to_string(),
+            )
+        }
+
+        for degraded in [false, true] {
+            let seen_bodies = Arc::new(StdMutex::new(Vec::new()));
+            let state = MockUpstreamState {
+                degraded,
+                seen_bodies: seen_bodies.clone(),
+            };
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            let server = tokio::spawn(async move {
+                let app = Router::new()
+                    .route("/v1/responses", post(handle_responses))
+                    .with_state(state);
+                let _ = axum::serve(listener, app).await;
+            });
+
+            let request = CodexModelProviderGatewayChatTestRequest {
+                run_id: format!("probe-run-{degraded}"),
+                provider_id: "mock-openai".into(),
+                provider_name: "Mock OpenAI".into(),
+                base_url: format!("http://{addr}/v1"),
+                api_key_id: Some("key-1".into()),
+                api_key_name: Some("Key 1".into()),
+                api_key: "sk-test-secret".into(),
+                wire_api: "responses".into(),
+                auth_scheme: Some("authorization_bearer".into()),
+                model_catalog: vec!["gpt-6.3-astra".into()],
+                model_id: "gpt-6.3-astra".into(),
+                prompt: "请直接回复 OK，不要输出其他任何内容。".into(),
+            };
+            let (_tx, rx) = watch::channel(false);
+            let result =
+                run_pelican_provider_chat(request, "persistent".into(), rx, |_| {}).await;
+            server.abort();
+
+            let captured = seen_bodies.lock().unwrap();
+            assert_eq!(captured.len(), 1);
+            assert_eq!(captured[0]["model"], "gpt-6.3-astra");
+            assert_eq!(captured[0]["reasoning"]["effort"], "disabled");
+            assert!(captured[0]["reasoning"].get("summary").is_none());
+
+            if degraded {
+                let err = result.err().expect("degraded upstream must return HTTP 400 error");
+                assert!(
+                    err.contains("'disabled' is not supported with the 'gpt-6.3-astra' model"),
+                    "unexpected error string: {err}"
+                );
+            } else {
+                let output = result.expect("normal 6.3 Astra upstream must succeed");
+                assert_eq!(output.reply, "OK");
+                assert_eq!(output.response_model.as_deref(), Some("gpt-6.3-astra"));
+            }
+        }
+    }
 }
