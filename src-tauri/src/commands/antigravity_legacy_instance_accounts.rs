@@ -24,10 +24,13 @@ fn account_id_for_credential(
 }
 
 fn named_account_id(instance: &InstanceProfile, accounts: &[Account]) -> Option<String> {
-    antigravity_desktop_isolation::read_instance_credential(&instance.id)
-        .ok()
-        .flatten()
-        .and_then(|credential| account_id_for_credential(credential, accounts))
+    antigravity_desktop_isolation::read_instance_credential(
+        &instance.id,
+        Some(std::path::Path::new(&instance.user_data_dir)),
+    )
+    .ok()
+    .flatten()
+    .and_then(|credential| account_id_for_credential(credential, accounts))
 }
 
 fn main_account_ids(
@@ -67,6 +70,7 @@ fn running_named(
                 instance_name: instance.name.clone(),
                 account_id: account_id(instance)?,
                 is_default: false,
+                user_data_dir: instance.user_data_dir.clone(),
                 pid,
             })
         })
@@ -99,6 +103,7 @@ pub(crate) fn active_accounts() -> Result<Vec<DesktopAccountUsage>, String> {
                 instance_name: String::new(),
                 account_id,
                 is_default: true,
+                user_data_dir: String::new(),
                 pid,
             });
         }
@@ -383,6 +388,7 @@ mod tests {
             instance_name: String::new(),
             account_id: account_id.into(),
             is_default: false,
+            user_data_dir: String::new(),
             pid: 1,
         };
         let request = AutomaticSwitch {

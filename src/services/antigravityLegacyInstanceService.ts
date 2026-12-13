@@ -1,3 +1,5 @@
+import { invoke } from '@tauri-apps/api/core';
+import type { InstanceProfile } from '../types/instance';
 import { createPlatformInstanceService } from './platform/createPlatformInstanceService';
 
 const service = createPlatformInstanceService('antigravity_legacy');
@@ -11,3 +13,15 @@ export const startInstance = service.startInstance;
 export const stopInstance = service.stopInstance;
 export const closeAllInstances = service.closeAllInstances;
 export const openInstanceWindow = service.openInstanceWindow;
+
+export async function switchInstanceAccount(
+  instanceId: string,
+  accountId: string,
+  launch: boolean,
+): Promise<InstanceProfile> {
+  return await invoke<InstanceProfile>('antigravity_legacy_start_instance', {
+    instanceId,
+    accountId,
+    launch,
+  });
+}

@@ -2406,7 +2406,7 @@ where
     run_auto_switch_if_needed_inner(current_account_id, excluded_account_ids, true, switch).await
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 pub(crate) async fn run_named_instance_auto_switch<F, Fut>(
     current_account_id: String,
     excluded_account_ids: &HashSet<String>,

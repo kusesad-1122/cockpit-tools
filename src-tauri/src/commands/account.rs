@@ -494,13 +494,13 @@ pub async fn refresh_all_quotas(
                 modules::logger::log_warn(&format!("[AutoSwitch] 自动切号执行失败: {}", e));
             }
         }
-        #[cfg(target_os = "windows")]
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
         if let Err(error) = super::antigravity_legacy_instance::run_named_auto_switches(
             &stats.refreshed_account_ids,
         ).await {
             modules::logger::log_warn(&format!("[AutoSwitch] 副实例自动切号检查失败: {error}"));
         }
-        #[cfg(not(target_os = "windows"))]
+        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
         let _ = stats;
         if !switched {
             if let Err(e) = modules::account::run_quota_alert_if_needed() {
@@ -620,7 +620,7 @@ async fn run_auto_switch_for_runtime_target(
     let current_id = get_current_account(runtime_target.map(str::to_owned))
         .await?
         .map(|account| account.id);
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
     let excluded = tokio::task::spawn_blocking(move || {
         if target == AntigravityRuntimeTarget::Legacy
             || crate::commands::system::antigravity_ide_uses_shared_credentials()
@@ -632,7 +632,7 @@ async fn run_auto_switch_for_runtime_target(
     })
     .await
     .map_err(|error| error.to_string())??;
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     let excluded = std::collections::HashSet::new();
     modules::account::run_auto_switch_if_needed(current_id, &excluded, |account_id, reason| async move {
         match target {

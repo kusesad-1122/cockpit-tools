@@ -28,7 +28,7 @@ pub use quota_calibration::{
     analyze_quota_capacity, QuotaCalibrationRequest, QuotaCalibrationResponse,
 };
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::Write;
@@ -76,7 +76,7 @@ struct ScannerState {
     custom_data_dir: Option<String>,
     scanner: AntigravityScanner,
     cli_scanner: Option<AntigravityScanner>,
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
     instance_scanners: HashMap<PathBuf, AntigravityScanner>,
 }
 
@@ -102,8 +102,8 @@ fn scan_with_companions(state: &mut ScannerState, rebuild: bool) -> ScanResult {
             create_cli_scanner(state.custom_data_dir.as_deref(), &state.storage_dir);
     }
     let mut primary = state.scanner.scan(rebuild, state.cli_scanner.is_none());
-    #[cfg(target_os = "windows")]
-    scan_windows_instance_roots(state, &mut primary, rebuild);
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    scan_desktop_instance_roots(state, &mut primary, rebuild);
     if let Some(ref mut cli_sc) = state.cli_scanner {
         let cli_res = cli_sc.scan(rebuild, false);
         merge_companion_scan(&mut primary, cli_res, ClientSourceKind::Cli);
@@ -111,8 +111,8 @@ fn scan_with_companions(state: &mut ScannerState, rebuild: bool) -> ScanResult {
     primary
 }
 
-#[cfg(target_os = "windows")]
-fn scan_windows_instance_roots(state: &mut ScannerState, primary: &mut ScanResult, rebuild: bool) {
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+fn scan_desktop_instance_roots(state: &mut ScannerState, primary: &mut ScanResult, rebuild: bool) {
     use super::{antigravity_desktop_isolation, antigravity_legacy_instance};
 
     let instances = match antigravity_legacy_instance::load_instance_store() {
@@ -131,7 +131,10 @@ fn scan_windows_instance_roots(state: &mut ScannerState, primary: &mut ScanResul
     }
     let mut active_scanners = HashSet::new();
     for instance in instances {
-        let gemini = match antigravity_desktop_isolation::instance_gemini_dir(&instance.id) {
+        let gemini = match antigravity_desktop_isolation::instance_gemini_dir(
+            &instance.id,
+            Some(std::path::Path::new(&instance.user_data_dir)),
+        ) {
             Ok(Some(path)) => path,
             Ok(None) => continue,
             Err(error) => {
@@ -327,7 +330,7 @@ fn run_coordinated_scan(
             custom_data_dir: custom.clone(),
             scanner: AntigravityScanner::new(custom.map(PathBuf::from), storage_dir.clone(), true),
             cli_scanner,
-            #[cfg(target_os = "windows")]
+            #[cfg(any(target_os = "windows", target_os = "macos"))]
             instance_scanners: HashMap::new(),
         }
     });
@@ -340,7 +343,7 @@ fn run_coordinated_scan(
         state.scanner =
             AntigravityScanner::new(custom.map(PathBuf::from), storage_dir.clone(), true);
         state.cli_scanner = create_cli_scanner(state.custom_data_dir.as_deref(), &storage_dir);
-        #[cfg(target_os = "windows")]
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
         state.instance_scanners.clear();
     }
 
@@ -449,7 +452,7 @@ pub fn set_custom_data_dir(
         custom_data_dir: next_custom.clone(),
         scanner,
         cli_scanner,
-        #[cfg(target_os = "windows")]
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
         instance_scanners: HashMap::new(),
     };
     let scan = Arc::new(scan_with_companions(&mut next_state, false));

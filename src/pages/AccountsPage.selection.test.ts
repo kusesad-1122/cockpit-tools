@@ -26,7 +26,7 @@ function renderOverview() {
     './AccountsOverviewView': {},
     '../components/AccountLastUsed': {},
     '../components/antigravity/AntigravityCompactQuotas': {},
-    '../components/AntigravityLaunchDialog': {},
+    '../components/AntigravityAccountSwitchDialog': {},
     '../components/antigravity/AntigravityAccountProxyButton': {},
     '../components/antigravity/AntigravityProxyAccountDialog': {},
     '@tauri-apps/api/core': {

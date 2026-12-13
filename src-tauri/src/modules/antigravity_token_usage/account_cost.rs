@@ -10,7 +10,7 @@ use super::{pricing, read_snapshot_if_matching, resolve_storage_dir, run_coordin
 
 const PLATFORM: &str = "antigravity";
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 pub(crate) fn observe_desktop_usage() -> Vec<(String, String, u32)> {
     use crate::commands::antigravity_legacy_instance::active_accounts;
     use crate::modules::antigravity_desktop_isolation::instance_gemini_dir;
@@ -22,16 +22,19 @@ pub(crate) fn observe_desktop_usage() -> Vec<(String, String, u32)> {
             let root = if usage.is_default {
                 super::get_default_antigravity_data_dir()
             } else {
-                instance_gemini_dir(&usage.instance_id)
-                    .ok()??
-                    .join("antigravity")
+                instance_gemini_dir(
+                    &usage.instance_id,
+                    Some(std::path::Path::new(&usage.user_data_dir)),
+                )
+                .ok()??
+                .join("antigravity")
             };
             Some((source_key(PLATFORM, &root)?, usage.account_id, usage.pid))
         })
         .collect()
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 pub(crate) fn observe_desktop_usage() -> Vec<(String, String, u32)> {
     Vec::new()
 }

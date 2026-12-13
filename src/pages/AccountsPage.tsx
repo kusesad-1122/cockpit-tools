@@ -34,7 +34,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { AccountLastUsed } from '../components/AccountLastUsed'
-import { AntigravityLaunchDialog } from '../components/AntigravityLaunchDialog'
+import { AntigravityAccountSwitchDialog } from '../components/AntigravityAccountSwitchDialog'
 import { AntigravityAccountProxyButton } from '../components/antigravity/AntigravityAccountProxyButton'
 import { useAntigravityProxyStore } from '../stores/useAntigravityProxyStore'
 import { setAntigravityRuntimeTarget, type AntigravityLaunchClient, type AntigravityRuntimeTarget } from '../utils/antigravityRuntimeTarget'
@@ -3744,14 +3744,22 @@ export function AccountsPage(props: AccountsPageProps) {
   const tier = launchAccount && getAntigravityTierBadge(launchAccount.quota);
   return <>
     <AccountsOverviewView {...controller} />
-    {launchAccount && tier && <AntigravityLaunchDialog key={launchAccount.id}
+    {launchAccount && tier && <AntigravityAccountSwitchDialog key={launchAccount.id}
       accountId={launchAccount.id}
+      accountEmail={launchAccount.email}
       account={{ label: controller.maskAccountText(launchAccount.email), badge: <span className={`tier-badge ${tier.className}`} title={tier.rawTier || tier.label}>{tier.label}</span> }}
       initialClient={controller.antigravityRuntimeTarget}
       primaryLabel={() => controller.t('antigravityLaunch.switchAndLaunch')}
       onClose={closeLaunchDialog}
-      onLaunch={(client, options) => confirmLaunchSwitch(client, true, options)}
-      onSwitchOnly={(client) => confirmLaunchSwitch(client, false)}
+      onLaunchDefault={(client, options) => confirmLaunchSwitch(client, true, options)}
+      onSwitchOnlyDefault={(client) => confirmLaunchSwitch(client, false)}
+      onNamedSwitched={(instanceName, email, launch) => {
+        controller.setMessage({
+          text: launch
+            ? `已为分身「${instanceName}」切换并启动账号：${controller.maskAccountText(email)}`
+            : `已为分身「${instanceName}」写入隔离账号：${controller.maskAccountText(email)}`,
+        })
+      }}
       onSyncStandaloneAcp={isWindowsRuntime() ? async () => {
         await accountService.syncAntigravityStandaloneAcp(launchAccount.id)
         controller.setMessage((current) => ({

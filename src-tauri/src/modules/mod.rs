@@ -32,7 +32,7 @@ pub mod antigravity_ssh;
 #[cfg(windows)]
 pub(crate) mod antigravity_standalone_acp;
 pub mod antigravity_legacy_instance;
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 pub(crate) mod antigravity_desktop_isolation;
 pub(crate) mod antigravity_window_identity;
 pub mod antigravity_paths;

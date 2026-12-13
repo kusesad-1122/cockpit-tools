@@ -201,7 +201,7 @@ pub(crate) async fn run(app: AppHandle) {
             RefreshJob::Current => {
                 let current =
                     refresh_current_quota_for_target(app.clone(), runtime_target, true).await;
-                #[cfg(target_os = "windows")]
+                #[cfg(any(target_os = "windows", target_os = "macos"))]
                 let current = {
                     let named = super::super::antigravity_legacy_instance::refresh_running_named_quotas().await;
                     if let Err(error) = &named {

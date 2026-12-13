@@ -1504,30 +1504,53 @@ pub(crate) fn start_managed_antigravity_on_macos_for_account(
     extra_args: &[String],
     proxy: &AntigravityLaunchProxy,
 ) -> Result<u32, String> {
-    crate::modules::antigravity_composer_status::launch(user_data_dir, extra_args, |args| {
-        start_managed_antigravity_process(user_data_dir, args, proxy)
-    })
+    let executable = resolve_antigravity_legacy_launch_path()?;
+    start_named_antigravity_legacy_macos(&executable, user_data_dir, extra_args, proxy, None, None)
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn start_named_antigravity_legacy_macos(
+    launch_path: &std::path::Path,
+    user_data_dir: &str,
+    extra_args: &[String],
+    proxy: &AntigravityLaunchProxy,
+    isolated: Option<&crate::modules::antigravity_desktop_isolation::IsolatedDesktop>,
+    expected_email: Option<&str>,
+) -> Result<u32, String> {
+    let launch_args = antigravity_desktop_launch_args(extra_args, proxy);
+    crate::modules::antigravity_composer_status::launch_with_readiness(
+        user_data_dir,
+        &launch_args,
+        expected_email,
+        |args| start_managed_antigravity_process(launch_path, user_data_dir, args, proxy, isolated),
+    )
 }
 
 #[cfg(target_os = "macos")]
 fn start_managed_antigravity_process(
+    executable: &std::path::Path,
     user_data_dir: &str,
     extra_args: &[String],
     proxy: &AntigravityLaunchProxy,
+    isolated: Option<&crate::modules::antigravity_desktop_isolation::IsolatedDesktop>,
 ) -> Result<u32, String> {
-    let executable = resolve_antigravity_legacy_launch_path()?;
-    let launch_args = antigravity_desktop_launch_args(extra_args, proxy);
-    let extra_args = launch_args.as_slice();
     let mut cmd = Command::new(executable);
     sanitize_macos_gui_launch_env(&mut cmd);
     apply_antigravity_proxy_env_to_command(&mut cmd, proxy);
     cmd.env_remove("JETSKI_OAUTH_TOKEN");
+    if let Some(isolated) = isolated {
+        isolated.configure(&mut cmd);
+    }
+    let profile = user_data_dir.trim();
+    if !profile.is_empty() {
+        cmd.env("ANTIGRAVITY_USER_DATA_DIR", profile);
+    }
     let positional_start = extra_args
         .iter()
         .position(|arg| arg == "--")
         .unwrap_or(extra_args.len());
     cmd.args(&extra_args[..positional_start]);
-    cmd.arg(format!("--user-data-dir={}", user_data_dir.trim()));
+    cmd.arg(format!("--user-data-dir={profile}"));
     cmd.args(&extra_args[positional_start..]);
     spawn_detached_unix(&mut cmd)
 }

@@ -1,4 +1,4 @@
-import { AntigravityLaunchDialog } from '../components/AntigravityLaunchDialog';
+import { AntigravityAccountSwitchDialog } from '../components/AntigravityAccountSwitchDialog';
 import { AntigravityQuotaForecast } from '../components/antigravity/AntigravityQuotaForecast';
 import * as antigravityLaunchService from '../services/accountService';
 import {
@@ -3880,18 +3880,20 @@ export function DashboardPage({
         </div>
       )}
 
-      {launchAgAccount && <AntigravityLaunchDialog
+      {launchAgAccount && <AntigravityAccountSwitchDialog
         key={launchAgAccount.id}
+        accountId={launchAgAccount.id}
+        accountEmail={launchAgAccount.email}
         initialClient={antigravityRuntimeTarget}
         account={{ label: maskAccountText(launchAgAccount.email), badge: null }}
         onClose={() => setLaunchAgAccount(null)}
         primaryLabel={() => t('antigravityLaunch.switchAndLaunch')}
-        onLaunch={async (client, options) => {
+        onLaunchDefault={async (client, options) => {
           if (client === 'cli') await antigravityLaunchService.switchAntigravityCli(launchAgAccount.id, true, options);
           else await switchAgAccount(launchAgAccount.id, client, true, true);
           void useAccountStore.getState().fetchAccounts();
         }}
-        onSwitchOnly={async (client) => {
+        onSwitchOnlyDefault={async (client) => {
           if (client === 'cli') await antigravityLaunchService.switchAntigravityCli(launchAgAccount.id, false);
           else await switchAgAccount(launchAgAccount.id, client, false, true);
           void useAccountStore.getState().fetchAccounts();

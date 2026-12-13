@@ -1,6 +1,7 @@
 use crate::models::Account;
 
 pub(super) const DESKTOP_FALLBACK_FILE: &str = "jetski-standalone-oauth-token";
+pub(super) const DESKTOP_UNIFIED_FILE: &str = "jetski-standalone-oauth-token-unified";
 
 #[derive(serde::Serialize)]
 struct AntigravityCredentialToken {
@@ -16,6 +17,19 @@ struct AntigravityCredentialPayload {
     auth_method: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     id_token: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id_token_email: Option<String>,
+}
+
+#[derive(serde::Serialize)]
+struct AntigravityUnifiedCredentialPayload {
+    token: AntigravityCredentialToken,
+    auth_method: String,
+    unified: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id_token: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id_token_email: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -87,6 +101,7 @@ pub(super) fn build_antigravity_credential_payload(account: &Account) -> Result<
     let expiry = chrono::DateTime::from_timestamp(account.token.expiry_timestamp, 0)
         .unwrap_or_else(chrono::Utc::now)
         .to_rfc3339_opts(chrono::SecondsFormat::Micros, true);
+    let email = normalize_non_empty(Some(account.email.as_str()));
 
     serde_json::to_string(&AntigravityCredentialPayload {
         token: AntigravityCredentialToken {
@@ -97,24 +112,67 @@ pub(super) fn build_antigravity_credential_payload(account: &Account) -> Result<
         },
         auth_method: "consumer".to_string(),
         id_token: account.token.id_token.clone(),
+        id_token_email: email,
     })
     .map_err(|e| format!("序列化 Antigravity 系统凭据失败: {}", e))
+}
+
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+fn build_antigravity_unified_credential_payload(account: &Account) -> Result<String, String> {
+    let expiry = chrono::DateTime::from_timestamp(account.token.expiry_timestamp, 0)
+        .unwrap_or_else(chrono::Utc::now)
+        .to_rfc3339_opts(chrono::SecondsFormat::Micros, true);
+    let email = normalize_non_empty(Some(account.email.as_str()));
+
+    serde_json::to_string(&AntigravityUnifiedCredentialPayload {
+        token: AntigravityCredentialToken {
+            access_token: account.token.access_token.clone(),
+            token_type: "Bearer".to_string(),
+            refresh_token: account.token.refresh_token.clone(),
+            expiry,
+        },
+        auth_method: "consumer".to_string(),
+        unified: true,
+        id_token: account.token.id_token.clone(),
+        id_token_email: email,
+    })
+    .map_err(|e| format!("序列化 Antigravity 统一凭据失败: {}", e))
 }
 
 pub fn write_antigravity_system_credential(account: &Account) -> Result<(), String> {
     write_antigravity_credentials(account, CliSync::Skip)
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 pub(crate) fn write_antigravity_instance_credential(
     gemini_dir: &std::path::Path,
     account: &Account,
 ) -> Result<(), String> {
     let payload = build_antigravity_credential_payload(account)?;
+    let unified_payload = build_antigravity_unified_credential_payload(account)?;
     crate::modules::atomic_write::write_secret_string_atomic(
         &gemini_dir.join(DESKTOP_FALLBACK_FILE),
         &payload,
+    )?;
+    // Antigravity 2.40+ with AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 reads/writes
+    // jetski-standalone-oauth-token-unified. Keep both files synchronized so a
+    // stale unified file never overrides a switched account.
+    crate::modules::atomic_write::write_secret_string_atomic(
+        &gemini_dir.join(DESKTOP_UNIFIED_FILE),
+        &unified_payload,
     )
+}
+
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+pub(super) fn read_antigravity_instance_credential_dir(
+    gemini_dir: &std::path::Path,
+) -> Result<Option<AntigravitySystemCredential>, String> {
+    if let Some(credential) =
+        read_antigravity_credential_file(&gemini_dir.join(DESKTOP_UNIFIED_FILE))?
+    {
+        return Ok(Some(credential));
+    }
+    read_antigravity_credential_file(&gemini_dir.join(DESKTOP_FALLBACK_FILE))
 }
 
 pub fn write_antigravity_desktop_switch_credentials(account: &Account) -> Result<(), String> {
@@ -523,7 +581,7 @@ pub(super) fn read_antigravity_credential_file(
     }
 }
 
-#[cfg(all(test, target_os = "windows"))]
+#[cfg(all(test, any(target_os = "windows", target_os = "macos")))]
 mod instance_credential_tests {
     use super::*;
 

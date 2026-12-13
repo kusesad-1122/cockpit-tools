@@ -184,9 +184,28 @@ pub fn resolve_auth_mode() -> AntigravityDesktopAuthMode {
     auth_mode_for_version(Some(&info.version))
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 pub(crate) fn auth_mode_for_launch_path(executable: &Path) -> AntigravityDesktopAuthMode {
-    let version = crate::commands::system::antigravity_desktop_version_at(executable);
+    #[cfg(target_os = "macos")]
+    let target = {
+        let mut cursor = Some(executable);
+        let mut found = None;
+        while let Some(path) = cursor {
+            if path
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("app"))
+            {
+                found = Some(path.to_path_buf());
+                break;
+            }
+            cursor = path.parent();
+        }
+        found.unwrap_or_else(|| executable.to_path_buf())
+    };
+    #[cfg(not(target_os = "macos"))]
+    let target = executable.to_path_buf();
+    let version = crate::commands::system::antigravity_desktop_version_at(&target);
     auth_mode_for_version(version.as_deref())
 }
 
@@ -397,7 +416,7 @@ pub fn delete_instance(instance_id: &str) -> Result<(), String> {
         crate::modules::instance::delete_instance_directory(&dir_path)?;
     }
 
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
     modules::antigravity_desktop_isolation::delete_home(instance_id)?;
 
     store.instances.remove(index);
