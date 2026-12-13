@@ -1,0 +1,82 @@
+name: "🍎 Fork macOS App Build"
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "feat/**"
+      - "main"
+
+concurrency:
+  group: fork-macos-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-macos-x64:
+    name: "🍎 Build macOS x86_64 (.app & .dmg)"
+    runs-on: macos-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - name: "📥 Checkout repository"
+        uses: actions/checkout@v5
+
+      - name: "🟢 Set up Node.js"
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: "🦀 Set up Rust"
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin
+
+      - name: "💾 Rust cache"
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: fork-macos-release-v1-x86_64-apple-darwin
+          workspaces: ". -> target"
+          cache-workspace-crates: "false"
+          cache-bin: "false"
+
+      - name: "📦 Install frontend dependencies"
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: "🧪 Verify locales, types, and unit tests"
+        run: |
+          node scripts/check_locales.cjs
+          npm run typecheck
+          npm test
+
+      - name: "🏗️ Build macOS x86_64 .app"
+        run: |
+          node scripts/tauri.cjs build --ci --target x86_64-apple-darwin --bundles app --config src-tauri/tauri.ci.conf.json
+
+      - name: "📦 Package adhoc-signed DMG & ZIP"
+        run: |
+          set -euo pipefail
+          APP_PATH="target/x86_64-apple-darwin/release/bundle/macos/Cockpit Tools.app"
+          VERSION="$(node -p "require('./package.json').version")"
+          codesign --force --deep --sign - "$APP_PATH"
+          codesign --verify --deep --strict "$APP_PATH"
+          mkdir -p fork-artifacts
+          node scripts/release/package-local-dmg.cjs \
+            --app "$APP_PATH" \
+            --output "fork-artifacts/Cockpit.Tools_${VERSION}_x64.dmg"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "fork-artifacts/Cockpit.Tools_${VERSION}_x64.app.zip"
+
+      - name: "📤 Upload macOS artifacts"
+        uses: actions/upload-artifact@v4
+        with:
+          name: cockpit-tools-macos-x64
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            fork-artifacts/*.dmg
+            fork-artifacts/*.dmg.sha256
+            fork-artifacts/*.app.zip
